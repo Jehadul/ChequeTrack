@@ -1,7 +1,7 @@
 package com.chequetrack.notification.service;
 
 import com.chequetrack.common.web.DisplayFormat;
-import com.chequetrack.notification.NotificationProperties;
+import com.chequetrack.common.settings.SystemSettings;
 import org.springframework.stereotype.Component;
 import org.thymeleaf.ITemplateEngine;
 import org.thymeleaf.context.Context;
@@ -14,9 +14,9 @@ public class MailRenderer {
 
     private final ITemplateEngine templateEngine;
     private final DisplayFormat format;
-    private final NotificationProperties properties;
+    private final SystemSettings properties;
 
-    public MailRenderer(ITemplateEngine templateEngine, DisplayFormat format, NotificationProperties properties) {
+    public MailRenderer(ITemplateEngine templateEngine, DisplayFormat format, SystemSettings properties) {
         this.templateEngine = templateEngine;
         this.format = format;
         this.properties = properties;

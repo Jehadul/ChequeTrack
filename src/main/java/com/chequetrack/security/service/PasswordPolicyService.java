@@ -1,5 +1,7 @@
 package com.chequetrack.security.service;
 
+import com.chequetrack.common.settings.SettingKeys;
+import com.chequetrack.common.settings.SystemSettings;
 import com.chequetrack.security.config.SecurityProperties;
 import org.springframework.stereotype.Service;
 
@@ -10,15 +12,27 @@ import java.util.List;
 @Service
 public class PasswordPolicyService {
 
-    private final SecurityProperties properties;
+    private final SystemSettings settings;
 
-    public PasswordPolicyService(SecurityProperties properties) {
-        this.properties = properties;
+    public PasswordPolicyService(SystemSettings settings) {
+        this.settings = settings;
+    }
+
+    /** The current rules from Admin → System settings (falling back to application.properties). */
+    public SecurityProperties.Password rules() {
+        return new SecurityProperties.Password(
+                settings.integer(SettingKeys.PASSWORD_MIN_LENGTH),
+                settings.bool(SettingKeys.PASSWORD_UPPERCASE),
+                settings.bool(SettingKeys.PASSWORD_LOWERCASE),
+                settings.bool(SettingKeys.PASSWORD_DIGIT),
+                settings.bool(SettingKeys.PASSWORD_SPECIAL),
+                settings.integer(SettingKeys.PASSWORD_HISTORY),
+                settings.integer(SettingKeys.PASSWORD_EXPIRY_DAYS));
     }
 
     /** @return the broken rules, empty when the password is acceptable */
     public List<String> validate(String password, String username) {
-        SecurityProperties.Password rules = properties.password();
+        SecurityProperties.Password rules = rules();
         List<String> errors = new ArrayList<>();
         if (password == null || password.length() < rules.minLength()) {
             errors.add("Password must be at least " + rules.minLength() + " characters long.");
@@ -48,7 +62,7 @@ public class PasswordPolicyService {
 
     /** Human-readable summary shown next to password fields. */
     public String describe() {
-        SecurityProperties.Password rules = properties.password();
+        SecurityProperties.Password rules = rules();
         List<String> parts = new ArrayList<>();
         parts.add("at least " + rules.minLength() + " characters");
         if (rules.requireUppercase()) parts.add("an uppercase letter");

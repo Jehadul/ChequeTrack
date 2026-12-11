@@ -1,7 +1,8 @@
 package com.chequetrack.notification.web;
 
 import com.chequetrack.notification.NotificationPermissions;
-import com.chequetrack.notification.NotificationProperties;
+import com.chequetrack.common.settings.SettingKeys;
+import com.chequetrack.common.settings.SystemSettings;
 import com.chequetrack.notification.domain.ReminderRun;
 import com.chequetrack.notification.service.NotificationService;
 import com.chequetrack.notification.service.ReminderService;
@@ -22,10 +23,10 @@ public class NotificationController {
 
     private final NotificationService notificationService;
     private final ReminderService reminderService;
-    private final NotificationProperties properties;
+    private final SystemSettings properties;
 
     public NotificationController(NotificationService notificationService, ReminderService reminderService,
-                                  NotificationProperties properties) {
+                                  SystemSettings properties) {
         this.notificationService = notificationService;
         this.reminderService = reminderService;
         this.properties = properties;
@@ -58,8 +59,8 @@ public class NotificationController {
     public String admin(Model model) {
         model.addAttribute("runs", notificationService.runs());
         model.addAttribute("emails", notificationService.outbox());
-        model.addAttribute("mailEnabled", properties.mail().enabled());
-        model.addAttribute("cron", properties.reminders().cron());
+        model.addAttribute("mailEnabled", properties.mailEnabled());
+        model.addAttribute("reminderTime", properties.display(SettingKeys.BY_KEY.get(SettingKeys.REMINDER_TIME)));
         return "notification/admin";
     }
 

@@ -1,5 +1,7 @@
 package com.chequetrack.security.service;
 
+import com.chequetrack.common.settings.SettingKeys;
+import com.chequetrack.common.settings.SystemSettings;
 import com.chequetrack.security.config.SecurityProperties;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -18,17 +20,19 @@ public class JwtTokenService {
 
     private final JwtEncoder jwtEncoder;
     private final SecurityProperties properties;
+    private final SystemSettings settings;
     private final Clock clock;
 
-    public JwtTokenService(JwtEncoder jwtEncoder, SecurityProperties properties, Clock clock) {
+    public JwtTokenService(JwtEncoder jwtEncoder, SecurityProperties properties, SystemSettings settings, Clock clock) {
         this.jwtEncoder = jwtEncoder;
         this.properties = properties;
+        this.settings = settings;
         this.clock = clock;
     }
 
     public IssuedToken issue(AppUserPrincipal user) {
         Instant now = clock.instant();
-        Duration lifetime = Duration.ofMinutes(properties.jwt().expiryMinutes());
+        Duration lifetime = Duration.ofMinutes(settings.integer(SettingKeys.API_TOKEN_MINUTES));
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(properties.jwt().issuer())
                 .subject(user.getUsername())

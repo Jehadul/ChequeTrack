@@ -6,7 +6,8 @@ import com.chequetrack.lifecycle.domain.ApprovalRequest;
 import com.chequetrack.lifecycle.domain.ApprovalStatus;
 import com.chequetrack.lifecycle.domain.IssuedStatus;
 import com.chequetrack.lifecycle.domain.ReceivedStatus;
-import com.chequetrack.notification.NotificationProperties;
+import com.chequetrack.common.settings.SettingKeys;
+import com.chequetrack.common.settings.SystemSettings;
 import com.chequetrack.received.domain.ChequeType;
 import com.chequetrack.received.domain.ReceivedCheque;
 import com.chequetrack.setup.domain.CompanySettings;
@@ -26,10 +27,10 @@ public class ReminderQueries {
 
     private final EntityManager em;
     private final JdbcTemplate jdbc;
-    private final NotificationProperties properties;
+    private final SystemSettings properties;
     private final DisplayFormat format;
 
-    public ReminderQueries(EntityManager em, JdbcTemplate jdbc, NotificationProperties properties, DisplayFormat format) {
+    public ReminderQueries(EntityManager em, JdbcTemplate jdbc, SystemSettings properties, DisplayFormat format) {
         this.em = em;
         this.jdbc = jdbc;
         this.properties = properties;
@@ -69,7 +70,7 @@ public class ReminderQueries {
         }
         d.add("to deposit", "Received cheques to deposit (dated up to " + format.date(until) + ")", false, deposit);
 
-        int graceDays = properties.reminders().unclearedDays();
+        int graceDays = properties.integer(SettingKeys.REMINDER_UNCLEARED_DAYS);
         List<Digest.Item> pay = new ArrayList<>();
         for (IssuedCheque c : issued) {
             boolean overdue = c.getChequeDate().plusDays(graceDays).isBefore(today);   // listed under "not yet cleared"
@@ -133,7 +134,7 @@ public class ReminderQueries {
         d.add("not yet cleared", "Our cheques not cleared " + graceDays + "+ days after their date", true, uncleared);
 
         d.add("low stock", "Cheque books running low", true, lowStock(branch, s.getLowStockLeaves()));
-        d.add("waiting approvals", "Approvals waiting more than " + properties.reminders().approvalPendingHours() + " hours",
+        d.add("waiting approvals", "Approvals waiting more than " + properties.integer(SettingKeys.REMINDER_APPROVAL_HOURS) + " hours",
                 true, pendingApprovals(branch, now));
         return d;
     }
@@ -158,7 +159,7 @@ public class ReminderQueries {
     }
 
     private List<Digest.Item> pendingApprovals(Recipients.BranchInfo branch, Instant now) {
-        Instant before = now.minus(properties.reminders().approvalPendingHours(), ChronoUnit.HOURS);
+        Instant before = now.minus(properties.integer(SettingKeys.REMINDER_APPROVAL_HOURS), ChronoUnit.HOURS);
         List<ApprovalRequest> list = em.createQuery("""
                         select r from ApprovalRequest r
                          where r.companyId = :co and r.branchId = :br and r.status = :st and r.requestedAt < :before

@@ -3,7 +3,6 @@ package com.chequetrack.security.service;
 import com.chequetrack.common.event.AuditEvent;
 import com.chequetrack.common.exception.BusinessException;
 import com.chequetrack.common.exception.NotFoundException;
-import com.chequetrack.security.config.SecurityProperties;
 import com.chequetrack.security.domain.AppUser;
 import com.chequetrack.security.domain.PasswordHistory;
 import com.chequetrack.security.repository.AppUserRepository;
@@ -30,7 +29,6 @@ public class AccountService {
     private final PasswordHistoryRepository historyRepository;
     private final PasswordEncoder passwordEncoder;
     private final PasswordPolicyService passwordPolicy;
-    private final SecurityProperties properties;
     private final Clock clock;
     private final ApplicationEventPublisher events;
 
@@ -40,14 +38,12 @@ public class AccountService {
                           PasswordHistoryRepository historyRepository,
                           PasswordEncoder passwordEncoder,
                           PasswordPolicyService passwordPolicy,
-                          SecurityProperties properties,
                           Clock clock,
                           ApplicationEventPublisher events) {
         this.userRepository = userRepository;
         this.historyRepository = historyRepository;
         this.passwordEncoder = passwordEncoder;
         this.passwordPolicy = passwordPolicy;
-        this.properties = properties;
         this.clock = clock;
         this.events = events;
     }
@@ -105,7 +101,7 @@ public class AccountService {
         }
         if (passwordEncoder.matches(newPassword, user.getPasswordHash()) || isRecentlyUsed(user.getId(), newPassword)) {
             throw new BusinessException("You cannot reuse one of your last "
-                    + Math.max(1, properties.password().historyCount()) + " passwords.");
+                    + Math.max(1, passwordPolicy.rules().historyCount()) + " passwords.");
         }
         return passwordEncoder.encode(newPassword);
     }
@@ -135,7 +131,7 @@ public class AccountService {
     }
 
     private boolean isRecentlyUsed(Long userId, String rawPassword) {
-        int count = properties.password().historyCount();
+        int count = passwordPolicy.rules().historyCount();
         if (count == 0) {
             return false;
         }

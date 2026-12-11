@@ -1,6 +1,6 @@
 package com.chequetrack.attachment.service;
 
-import com.chequetrack.attachment.AttachmentProperties;
+import com.chequetrack.common.settings.SystemSettings;
 import com.chequetrack.attachment.domain.Attachment;
 import com.chequetrack.attachment.domain.AttachmentCategory;
 import com.chequetrack.attachment.repository.AttachmentRepository;
@@ -40,20 +40,20 @@ public class AttachmentService {
 
     private final AttachmentRepository attachmentRepository;
     private final FileStorage storage;
-    private final AttachmentProperties properties;
+    private final SystemSettings settings;
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final Map<String, AttachmentOwnerResolver> resolvers;
 
     public AttachmentService(AttachmentRepository attachmentRepository,
                              FileStorage storage,
-                             AttachmentProperties properties,
+                             SystemSettings settings,
                              ApplicationEventPublisher events,
                              Clock clock,
                              List<AttachmentOwnerResolver> resolvers) {
         this.attachmentRepository = attachmentRepository;
         this.storage = storage;
-        this.properties = properties;
+        this.settings = settings;
         this.events = events;
         this.clock = clock;
         this.resolvers = resolvers.stream()
@@ -92,8 +92,8 @@ public class AttachmentService {
         if (file == null || file.isEmpty()) {
             throw new BusinessException("Choose a file to upload.");
         }
-        if (file.getSize() > properties.maxSizeBytes()) {
-            throw new BusinessException("The file is too large. The limit is " + (properties.maxSizeBytes() / (1024 * 1024)) + " MB.");
+        if (file.getSize() > settings.maxUploadBytes()) {
+            throw new BusinessException("The file is too large. The limit is " + settings.maxUploadMb() + " MB.");
         }
         FileTypeDetector.FileType type = detectType(file);
         String originalName = safeFilename(file.getOriginalFilename(), type.extension());

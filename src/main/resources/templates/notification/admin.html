@@ -17,9 +17,9 @@
 
     <div class="alert py-2 small" th:classappend="${mailEnabled} ? 'alert-success' : 'alert-warning'">
         <span th:if="${mailEnabled}"><i class="bi bi-send-check"></i> Email sending is on: queued emails go out within a minute.</span>
-        <span th:unless="${mailEnabled}"><i class="bi bi-send-slash"></i> Email sending is off (MAIL_ENABLED=false). Emails are kept below and
-            can be read here; nothing leaves the server. Set MAIL_ENABLED=true and an SMTP server to send them.</span>
-        <span class="ms-1" th:text="|The daily reminder runs on schedule '${cron}' (Asia/Dhaka).|"></span>
+        <span th:unless="${mailEnabled}"><i class="bi bi-send-slash"></i> Email sending is off. Emails are kept below and
+            can be read here; nothing leaves the server. Switch it on and set the SMTP server under <a th:href="@{/admin/settings#email}">System settings</a>.</span>
+        <span class="ms-1" th:text="|The daily reminder runs at ${reminderTime} (Asia/Dhaka).|"></span>
     </div>
 
     <div class="card mb-3">

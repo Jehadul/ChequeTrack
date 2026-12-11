@@ -1,6 +1,6 @@
 package com.chequetrack.received.service;
 
-import com.chequetrack.attachment.AttachmentProperties;
+import com.chequetrack.common.settings.SystemSettings;
 import com.chequetrack.attachment.domain.AttachmentCategory;
 import com.chequetrack.attachment.service.AttachmentService;
 import com.chequetrack.common.event.AuditEvent;
@@ -31,17 +31,17 @@ public class ChequeScanService {
     private final BankService bankService;
     private final AttachmentService attachmentService;
     private final ReceivedChequeService chequeService;
-    private final AttachmentProperties attachmentProperties;
+    private final SystemSettings settings;
     private final ApplicationEventPublisher events;
 
     public ChequeScanService(OcrService ocrService, BankService bankService, AttachmentService attachmentService,
-                             ReceivedChequeService chequeService, AttachmentProperties attachmentProperties,
+                             ReceivedChequeService chequeService, SystemSettings settings,
                              ApplicationEventPublisher events) {
         this.ocrService = ocrService;
         this.bankService = bankService;
         this.attachmentService = attachmentService;
         this.chequeService = chequeService;
-        this.attachmentProperties = attachmentProperties;
+        this.settings = settings;
         this.events = events;
     }
 
@@ -60,9 +60,9 @@ public class ChequeScanService {
         if (file == null || file.isEmpty()) {
             throw new BusinessException("Choose a picture of the cheque.");
         }
-        if (file.getSize() > attachmentProperties.maxSizeBytes()) {
+        if (file.getSize() > settings.maxUploadBytes()) {
             throw new BusinessException("The file is too large. The limit is "
-                    + (attachmentProperties.maxSizeBytes() / (1024 * 1024)) + " MB.");
+                    + settings.maxUploadMb() + " MB.");
         }
         try {
             return read(file.getBytes());

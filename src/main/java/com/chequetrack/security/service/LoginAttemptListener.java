@@ -1,7 +1,8 @@
 package com.chequetrack.security.service;
 
 import com.chequetrack.common.event.AuditEvent;
-import com.chequetrack.security.config.SecurityProperties;
+import com.chequetrack.common.settings.SettingKeys;
+import com.chequetrack.common.settings.SystemSettings;
 import com.chequetrack.security.repository.AppUserRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -21,12 +22,12 @@ import java.time.Instant;
 public class LoginAttemptListener {
 
     private final AppUserRepository userRepository;
-    private final SecurityProperties properties;
+    private final SystemSettings properties;
     private final Clock clock;
     private final ApplicationEventPublisher events;
 
     public LoginAttemptListener(AppUserRepository userRepository,
-            SecurityProperties properties,
+            SystemSettings properties,
             Clock clock,
             ApplicationEventPublisher events) {
         this.userRepository = userRepository;
@@ -39,8 +40,8 @@ public class LoginAttemptListener {
     @EventListener
     public void onFailure(AuthenticationFailureBadCredentialsEvent event) {
         String username = String.valueOf(event.getAuthentication().getPrincipal());
-        Instant lockUntil = clock.instant().plus(Duration.ofMinutes(properties.lockout().lockMinutes()));
-        userRepository.registerFailedLogin(username, properties.lockout().maxFailedAttempts(), lockUntil);
+        Instant lockUntil = clock.instant().plus(Duration.ofMinutes(properties.integer(SettingKeys.LOCKOUT_MINUTES)));
+        userRepository.registerFailedLogin(username, properties.integer(SettingKeys.LOCKOUT_ATTEMPTS), lockUntil);
         log.info("Failed login for '{}'", username);
 
         // The counter restarts at 0 when the lock is applied, so "locked and 0
@@ -48,8 +49,8 @@ public class LoginAttemptListener {
         userRepository.findByUsername(username)
                 .filter(u -> u.isLockedAt(clock.instant()) && u.getFailedLoginAttempts() == 0)
                 .ifPresent(u -> events.publishEvent(AuditEvent.of("ACCOUNT_LOCKED", "User", u.getId(),
-                        "Account '" + u.getUsername() + "' locked for " + properties.lockout().lockMinutes()
-                                + " minutes after " + properties.lockout().maxFailedAttempts() + " failed logins")));
+                        "Account '" + u.getUsername() + "' locked for " + properties.integer(SettingKeys.LOCKOUT_MINUTES)
+                                + " minutes after " + properties.integer(SettingKeys.LOCKOUT_ATTEMPTS) + " failed logins")));
     }
 
     @Transactional

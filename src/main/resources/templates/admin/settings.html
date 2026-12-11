@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/main}">
+<head>
+    <title>System settings</title>
+</head>
+<body>
+<th:block layout:fragment="content">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+        <h1 class="h4 mb-0"><i class="bi bi-sliders"></i> System settings</h1>
+    </div>
+    <p class="text-secondary small mb-3" style="max-width: 900px">
+        Changes apply straight away, without restarting. A value you have not changed comes from the server's
+        configuration file and is marked <span class="badge text-bg-light border">default</span>.
+        The database, the Tesseract program, the storage folder and other secrets stay in the server configuration on purpose.
+    </p>
+
+    <nav class="d-flex flex-wrap gap-2 mb-3">
+        <a th:each="g : ${groups.keySet()}" th:href="|#${anchors[g]}|" class="btn btn-outline-secondary btn-sm" th:text="${g}">Group</a>
+    </nav>
+
+    <form th:action="@{/admin/settings}" method="post" style="max-width: 980px" novalidate>
+        <div class="card mb-3" th:each="g : ${groups}" th:id="${anchors[g.key]}">
+            <div class="card-header bg-white fw-semibold" th:text="${g.key}">Group</div>
+            <div class="list-group list-group-flush">
+                <div class="list-group-item" th:each="r : ${g.value}">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-md-5">
+                            <label class="form-label mb-0 fw-semibold small" th:for="${r.id}" th:text="${r.def.label}">Label</label>
+                            <span th:if="${r.overridden}" class="badge text-bg-primary ms-1">changed</span>
+                            <span th:unless="${r.overridden}" class="badge text-bg-light border ms-1">default</span>
+                            <div class="small text-secondary" th:if="${r.def.help}" th:text="${r.def.help}">Help</div>
+                        </div>
+                        <div class="col-md-5">
+                            <th:block th:switch="${r.def.type.name()}">
+                                <div th:case="'BOOL'" class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" role="switch" value="true"
+                                           th:id="${r.id}" th:name="${r.def.key}" th:checked="${r.value == 'true'}">
+                                    <label class="form-check-label small text-secondary" th:for="${r.id}">On</label>
+                                </div>
+                                <input th:case="'INT'" type="number" class="form-control form-control-sm" style="max-width: 10rem"
+                                       th:id="${r.id}" th:name="${r.def.key}" th:value="${r.value}" th:attr="min=${r.def.min},max=${r.def.max}">
+                                <input th:case="'MINUTES'" type="number" class="form-control form-control-sm" style="max-width: 10rem"
+                                       th:id="${r.id}" th:name="${r.def.key}" th:value="${r.value}" th:attr="min=${r.def.min},max=${r.def.max}">
+                                <input th:case="'MEGABYTES'" type="number" class="form-control form-control-sm" style="max-width: 10rem"
+                                       th:id="${r.id}" th:name="${r.def.key}" th:value="${r.value}" th:attr="min=${r.def.min},max=${r.def.max}">
+                                <input th:case="'DAILY_TIME'" type="time" class="form-control form-control-sm" style="max-width: 10rem"
+                                       th:id="${r.id}" th:name="${r.def.key}" th:value="${r.value}">
+                                <div th:case="'SECRET'">
+                                    <input type="password" class="form-control form-control-sm" autocomplete="new-password"
+                                           th:id="${r.id}" th:name="${r.def.key}" value=""
+                                           th:placeholder="${r.value == 'set'} ? '•••••••• (saved, type to replace)' : 'Not set'">
+                                </div>
+                                <input th:case="*" type="text" class="form-control form-control-sm" maxlength="300"
+                                       th:id="${r.id}" th:name="${r.def.key}" th:value="${r.value}">
+                            </th:block>
+                        </div>
+                        <div class="col-md-2 small text-secondary text-md-end">
+                            <th:block th:unless="${r.def.type.name() == 'SECRET'}">
+                                Default: <span class="font-monospace" th:text="${r.def.type.name() == 'BOOL'} ? (${r.defaultValue == 'true'} ? 'on' : 'off') : (${#strings.isEmpty(r.defaultValue)} ? '–' : ${r.defaultValue})">8</span>
+                            </th:block>
+                            <button th:if="${r.overridden}" type="submit" class="btn btn-link btn-sm p-0 d-block ms-md-auto"
+                                    th:formaction="@{/admin/settings/reset(key=${r.def.key})}" formnovalidate
+                                    onclick="return confirm('Put this setting back to the default?')">Reset to default</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer bg-white small" th:if="${anchors[g.key] == 'email'}">
+                <div th:if="${sendingProblem}" class="text-warning-emphasis mb-2"><i class="bi bi-exclamation-triangle"></i>
+                    <span th:text="${sendingProblem}"></span>. Emails are kept in the outbox until this is fixed.</div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <label for="testTo" class="mb-0">Check the saved SMTP settings:</label>
+                    <input type="email" id="testTo" name="to" class="form-control form-control-sm" style="max-width: 18rem" placeholder="your@email.com">
+                    <button type="submit" class="btn btn-outline-secondary btn-sm" th:formaction="@{/admin/settings/test-email}" formnovalidate>
+                        <i class="bi bi-send"></i> Send test email</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex gap-2 sticky-bottom bg-body py-2">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Save settings</button>
+            <a th:href="@{/admin/settings}" class="btn btn-outline-secondary">Undo changes</a>
+        </div>
+    </form>
+</th:block>
+</body>
+</html>

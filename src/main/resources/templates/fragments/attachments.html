@@ -43,7 +43,7 @@
         <form th:action="@{/attachments/{t}/{id}(t=${ownerType}, id=${ownerId})}" method="post" enctype="multipart/form-data">
             <div class="row g-2 align-items-end">
                 <div class="col-md-5">
-                    <label class="form-label small mb-1" for="file">File <span class="text-secondary">(PDF, JPEG or PNG, max 5 MB)</span></label>
+                    <label class="form-label small mb-1" for="file">File <span class="text-secondary">(PDF, JPEG or PNG, max <th:block th:text="${@systemSettings.maxUploadMb()}">5</th:block> MB)</span></label>
                     <input type="file" id="file" name="file" class="form-control form-control-sm" required
                            accept="application/pdf,image/jpeg,image/png">
                 </div>

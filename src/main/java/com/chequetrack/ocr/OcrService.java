@@ -2,6 +2,8 @@ package com.chequetrack.ocr;
 
 import com.chequetrack.attachment.service.FileTypeDetector;
 import com.chequetrack.common.exception.BusinessException;
+import com.chequetrack.common.settings.SettingKeys;
+import com.chequetrack.common.settings.SystemSettings;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.ImageType;
@@ -44,16 +46,26 @@ public class OcrService {
     private static final double MICR_BAND = 0.30;
 
     private final OcrProperties properties;
-    private final Semaphore slots;
+    private final SystemSettings settings;
     private final String command;
+    private Semaphore slots;
+    private int slotCount;
 
-    public OcrService(OcrProperties properties) {
+    public OcrService(OcrProperties properties, SystemSettings settings) {
         this.properties = properties;
-        this.slots = new Semaphore(properties.maxConcurrent());
+        this.settings = settings;
         this.command = findCommand(properties.command());
-        if (properties.enabled()) {
-            log.info("Cheque scan OCR is on, using {}", command);
+        log.info("Cheque scan OCR program: {} (switched on and off under Admin → System settings)", command);
+    }
+
+    /** The limit on scans at the same time; a new limit from System settings applies to the next scans. */
+    private synchronized Semaphore slots() {
+        int wanted = settings.integer(SettingKeys.OCR_MAX_CONCURRENT);
+        if (slots == null || slotCount != wanted) {
+            slots = new Semaphore(wanted);
+            slotCount = wanted;
         }
+        return slots;
     }
 
     /**
@@ -90,7 +102,7 @@ public class OcrService {
     }
 
     public boolean enabled() {
-        return properties.enabled();
+        return settings.bool(SettingKeys.OCR_ENABLED);
     }
 
     public record OcrResult(Optional<MicrLine> line, String rawText) {
@@ -103,14 +115,15 @@ public class OcrService {
      * not at another, so a second size is worth the extra second.)
      */
     public OcrResult readMicr(byte[] file, Predicate<String> knownRouting) {
-        if (!properties.enabled()) {
+        if (!enabled()) {
             throw new BusinessException("Reading cheques from a scan is switched off.");
         }
         BufferedImage picture = load(file);
         boolean acquired = false;
         Path work = null;
+        Semaphore slots = slots();
         try {
-            acquired = slots.tryAcquire(properties.timeoutSeconds(), TimeUnit.SECONDS);
+            acquired = slots.tryAcquire(settings.integer(SettingKeys.OCR_TIMEOUT_SECONDS), TimeUnit.SECONDS);
             if (!acquired) {
                 throw new BusinessException("The scanner is busy. Try again in a moment.");
             }
@@ -165,12 +178,12 @@ public class OcrService {
         ImageIO.write(image, "png", in.toFile());
 
         List<String> cmd = new ArrayList<>(Arrays.asList(command, in.toString(), "stdout",
-                "-l", properties.language(), "--psm", psm));
+                "-l", settings.text(SettingKeys.OCR_LANGUAGE), "--psm", psm));
         if (properties.tessdataDir() != null && !properties.tessdataDir().isBlank()) {
             cmd.add("--tessdata-dir");
             cmd.add(properties.tessdataDir());
         }
-        if (properties.language().startsWith("eng")) {
+        if (settings.text(SettingKeys.OCR_LANGUAGE).startsWith("eng")) {
             // the general English model: only digits are wanted from the MICR line. The space must be
             // in the list too, or the groups (cheque no, routing, account, code) come out run together.
             cmd.add("-c");
@@ -185,7 +198,7 @@ public class OcrService {
             log.warn("Tesseract could not be started with '{}': {}", command, ex.getMessage());
             throw new BusinessException("Reading scans is not set up on the server (Tesseract was not found).");
         }
-        if (!p.waitFor(properties.timeoutSeconds(), TimeUnit.SECONDS)) {
+        if (!p.waitFor(settings.integer(SettingKeys.OCR_TIMEOUT_SECONDS), TimeUnit.SECONDS)) {
             p.destroyForcibly();
             throw new BusinessException("Reading the scan took too long. Please type the details.");
         }

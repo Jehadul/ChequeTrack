@@ -67,7 +67,7 @@
     <div class="collapse" id="scan-box">
         <form th:action="@{/printing/layouts/{id}/background(id=${layout.id})}" method="post" enctype="multipart/form-data"
               class="card card-body mb-3">
-            <p class="small text-secondary mb-2">Scan a blank leaf at 100% (JPEG or PNG, up to 5 MB) and crop it exactly to the
+            <p class="small text-secondary mb-2">Scan a blank leaf at 100% (JPEG or PNG, up to <th:block th:text="${@systemSettings.maxUploadMb()}">5</th:block> MB) and crop it exactly to the
                 leaf's edges. It is shown behind the fields so you can drag each one onto its place; it is never printed.</p>
             <div class="d-flex gap-2">
                 <input type="file" name="file" accept="image/png,image/jpeg" class="form-control form-control-sm" required>

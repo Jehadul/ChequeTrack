@@ -1,12 +1,12 @@
 package com.chequetrack.notification.service;
 
-import com.chequetrack.notification.NotificationProperties;
+import com.chequetrack.common.settings.SmtpMailSender;
+import com.chequetrack.common.settings.SystemSettings;
 import com.chequetrack.notification.domain.OutboxEmail;
 import com.chequetrack.notification.repository.OutboxEmailRepository;
 import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Limit;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -24,15 +24,15 @@ public class EmailDispatcher {
     private static final int BATCH = 50;
 
     private final OutboxEmailRepository outboxRepository;
-    private final ObjectProvider<JavaMailSender> mailSender;
-    private final NotificationProperties properties;
+    private final SmtpMailSender mailSender;
+    private final SystemSettings settings;
     private final Clock clock;
 
-    public EmailDispatcher(OutboxEmailRepository outboxRepository, ObjectProvider<JavaMailSender> mailSender,
-                           NotificationProperties properties, Clock clock) {
+    public EmailDispatcher(OutboxEmailRepository outboxRepository, SmtpMailSender mailSender, SystemSettings settings,
+                           Clock clock) {
         this.outboxRepository = outboxRepository;
         this.mailSender = mailSender;
-        this.properties = properties;
+        this.settings = settings;
         this.clock = clock;
     }
 
@@ -43,17 +43,18 @@ public class EmailDispatcher {
         if (pending.isEmpty()) {
             return;
         }
-        JavaMailSender sender = mailSender.getIfAvailable();
-        if (!properties.mail().enabled() || sender == null) {
-            String why = !properties.mail().enabled() ? "Mail is switched off (MAIL_ENABLED=false)" : "No mail server configured (spring.mail.host)";
-            pending.forEach(e -> e.notSent(why));
+        String why = mailSender.whyNotSending();
+        JavaMailSender sender = mailSender.current();
+        if (why != null || sender == null) {
+            String reason = why != null ? why : "No SMTP server is set";
+            pending.forEach(e -> e.notSent(reason));
             return;
         }
         for (OutboxEmail e : pending) {
             try {
                 MimeMessage msg = sender.createMimeMessage();
                 MimeMessageHelper h = new MimeMessageHelper(msg, false, "UTF-8");
-                h.setFrom(properties.mail().from());
+                h.setFrom(settings.mailFrom());
                 h.setTo(e.getToAddress());
                 h.setSubject(e.getSubject());
                 h.setText(e.getBodyHtml(), true);

@@ -1,6 +1,7 @@
 package com.chequetrack.security.web;
 
-import com.chequetrack.security.config.SecurityProperties;
+import com.chequetrack.common.settings.SettingKeys;
+import com.chequetrack.common.settings.SystemSettings;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -12,9 +13,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 @Controller
 public class LoginController {
 
-    private final SecurityProperties properties;
+    private final SystemSettings properties;
 
-    public LoginController(SecurityProperties properties) {
+    public LoginController(SystemSettings properties) {
         this.properties = properties;
     }
 
@@ -31,7 +32,7 @@ public class LoginController {
         if (error != null) {
             model.addAttribute("loginError", switch (error) {
                 case "locked" -> "Your account is locked after too many failed attempts. Try again in "
-                        + properties.lockout().lockMinutes() + " minutes or contact the administrator.";
+                        + properties.integer(SettingKeys.LOCKOUT_MINUTES) + " minutes or contact the administrator.";
                 case "disabled" -> "Your account is disabled. Contact the administrator.";
                 default -> "Invalid username or password.";
             });

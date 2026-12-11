@@ -1,6 +1,7 @@
 package com.chequetrack.security.service;
 
-import com.chequetrack.security.config.SecurityProperties;
+import com.chequetrack.common.settings.SettingKeys;
+import com.chequetrack.common.settings.SystemSettings;
 import com.chequetrack.security.domain.AppUser;
 import com.chequetrack.security.repository.AppUserRepository;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -15,12 +16,12 @@ public class AppUserDetailsService implements UserDetailsService {
 
     private final AppUserRepository userRepository;
     private final UserAccessProvider accessProvider;
-    private final SecurityProperties properties;
+    private final SystemSettings properties;
     private final Clock clock;
 
     public AppUserDetailsService(AppUserRepository userRepository,
                                  UserAccessProvider accessProvider,
-                                 SecurityProperties properties,
+                                 SystemSettings properties,
                                  Clock clock) {
         this.userRepository = userRepository;
         this.accessProvider = accessProvider;
@@ -45,6 +46,6 @@ public class AppUserDetailsService implements UserDetailsService {
 
     private AppUserPrincipal toPrincipal(AppUser user) {
         UserAccess access = accessProvider.forRole(user.getRoleId());
-        return new AppUserPrincipal(user, access, clock.instant(), properties.password().expiryDays());
+        return new AppUserPrincipal(user, access, clock.instant(), properties.integer(SettingKeys.PASSWORD_EXPIRY_DAYS));
     }
 }

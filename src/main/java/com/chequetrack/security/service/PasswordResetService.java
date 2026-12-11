@@ -2,11 +2,12 @@ package com.chequetrack.security.service;
 
 import com.chequetrack.common.event.UserSecurityEvent;
 import com.chequetrack.common.exception.BusinessException;
-import com.chequetrack.notification.NotificationProperties;
+import com.chequetrack.common.settings.SettingKeys;
+import com.chequetrack.common.settings.SmtpMailSender;
+import com.chequetrack.common.settings.SystemSettings;
 import com.chequetrack.notification.domain.OutboxEmail;
 import com.chequetrack.notification.repository.OutboxEmailRepository;
 import com.chequetrack.notification.service.MailRenderer;
-import com.chequetrack.security.config.SecurityProperties;
 import com.chequetrack.security.domain.AppUser;
 import com.chequetrack.security.domain.PasswordResetToken;
 import com.chequetrack.security.repository.AppUserRepository;
@@ -14,7 +15,6 @@ import com.chequetrack.security.repository.PasswordResetTokenRepository;
 import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -53,11 +53,10 @@ public class PasswordResetService {
     private final AppUserRepository userRepository;
     private final PasswordResetTokenRepository tokenRepository;
     private final AccountService accountService;
-    private final SecurityProperties securityProperties;
-    private final NotificationProperties notificationProperties;
+    private final SystemSettings settings;
     private final MailRenderer mailRenderer;
     private final OutboxEmailRepository outboxRepository;
-    private final ObjectProvider<JavaMailSender> mailSender;
+    private final SmtpMailSender mailSender;
     private final TransactionTemplate requiresNewTx;
     private final Clock clock;
     private final ApplicationEventPublisher events;
@@ -67,19 +66,17 @@ public class PasswordResetService {
     public PasswordResetService(AppUserRepository userRepository,
                                 PasswordResetTokenRepository tokenRepository,
                                 AccountService accountService,
-                                SecurityProperties securityProperties,
-                                NotificationProperties notificationProperties,
+                                SystemSettings settings,
                                 MailRenderer mailRenderer,
                                 OutboxEmailRepository outboxRepository,
-                                ObjectProvider<JavaMailSender> mailSender,
+                                SmtpMailSender mailSender,
                                 PlatformTransactionManager transactionManager,
                                 Clock clock,
                                 ApplicationEventPublisher events) {
         this.userRepository = userRepository;
         this.tokenRepository = tokenRepository;
         this.accountService = accountService;
-        this.securityProperties = securityProperties;
-        this.notificationProperties = notificationProperties;
+        this.settings = settings;
         this.mailRenderer = mailRenderer;
         this.outboxRepository = outboxRepository;
         this.mailSender = mailSender;
@@ -159,7 +156,7 @@ public class PasswordResetService {
 
     private void issueTokenAndDeliver(AppUser user) {
         Instant now = clock.instant();
-        int cooldownSeconds = securityProperties.passwordReset().cooldownSeconds();
+        int cooldownSeconds = settings.integer(SettingKeys.RESET_COOLDOWN_SECONDS);
         if (cooldownSeconds > 0) {
             Instant cutoff = now.minusSeconds(cooldownSeconds);
             if (tokenRepository.existsByUserIdAndUsedAtIsNullAndCreatedAtAfter(user.getId(), cutoff)) {
@@ -171,11 +168,11 @@ public class PasswordResetService {
         tokenRepository.invalidateActiveForUser(user.getId(), now);
 
         String rawToken = generateRawToken();
-        int expiryMinutes = securityProperties.passwordReset().expiryMinutes();
+        int expiryMinutes = settings.integer(SettingKeys.RESET_LINK_MINUTES);
         Instant expiresAt = now.plus(Duration.ofMinutes(expiryMinutes));
         tokenRepository.save(PasswordResetToken.create(user.getId(), sha256Hex(rawToken), now, expiresAt));
 
-        String resetLink = notificationProperties.link("/reset-password?token=" + rawToken);
+        String resetLink = settings.link("/reset-password?token=" + rawToken);
         String html = mailRenderer.passwordReset(user.getFullName(), user.getUsername(), resetLink, expiryMinutes);
 
         events.publishEvent(new UserSecurityEvent(user.getCompanyId(), user.getId(), user.getUsername(),
@@ -185,12 +182,12 @@ public class PasswordResetService {
     }
 
     private void deliverEmail(AppUser user, String html, Instant now) {
-        JavaMailSender sender = mailSender.getIfAvailable();
-        if (notificationProperties.mail().enabled() && sender != null) {
+        JavaMailSender sender = mailSender.current();
+        if (settings.mailEnabled() && sender != null) {
             // Redact the raw token from the admin outbox when SMTP delivery is active.
             String redactedHtml = mailRenderer.passwordReset(
                     user.getFullName(), user.getUsername(), "[sent to user]",
-                    securityProperties.passwordReset().expiryMinutes());
+                    settings.integer(SettingKeys.RESET_LINK_MINUTES));
             OutboxEmail outbox = outboxRepository.save(OutboxEmail.create(
                     user.getCompanyId(), user.getHomeBranchId(), EMAIL_KIND,
                     user.getEmail(), user.getFullName(), EMAIL_SUBJECT, redactedHtml, null, now));
@@ -199,9 +196,9 @@ public class PasswordResetService {
             return;
         }
 
-        String why = !notificationProperties.mail().enabled()
-                ? "Mail is switched off (MAIL_ENABLED=false)"
-                : "No mail server configured (spring.mail.host)";
+        String why = !settings.mailEnabled()
+                ? "Sending emails is switched off (Admin → System settings)"
+                : "No SMTP server is set (Admin → System settings)";
         log.info("Password reset email for '{}' saved to outbox as NOT_SENT: {}", user.getUsername(), why);
         OutboxEmail outbox = OutboxEmail.create(
                 user.getCompanyId(), user.getHomeBranchId(), EMAIL_KIND,
@@ -215,7 +212,7 @@ public class PasswordResetService {
             try {
                 MimeMessage msg = sender.createMimeMessage();
                 MimeMessageHelper helper = new MimeMessageHelper(msg, false, "UTF-8");
-                helper.setFrom(notificationProperties.mail().from());
+                helper.setFrom(settings.mailFrom());
                 helper.setTo(toAddress);
                 helper.setSubject(EMAIL_SUBJECT);
                 helper.setText(html, true);
