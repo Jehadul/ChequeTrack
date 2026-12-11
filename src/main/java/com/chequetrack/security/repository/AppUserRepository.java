@@ -15,6 +15,9 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     @Query("select u from AppUser u where lower(u.username) = lower(:username)")
     Optional<AppUser> findByUsername(@Param("username") String username);
 
+    @Query("select u from AppUser u where lower(u.email) = lower(:email) and u.enabled = true order by u.id")
+    List<AppUser> findActiveByEmail(@Param("email") String email);
+
     boolean existsByUsernameIgnoreCase(String username);
 
     List<AppUser> findByCompanyIdOrderByUsername(Long companyId);

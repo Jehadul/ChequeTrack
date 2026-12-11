@@ -13,7 +13,9 @@
         <span th:replace="~{fragments/forms :: chequeStatus(${c.status})}"></span>
         <span th:if="${expiry.stale}" class="badge text-bg-danger">Stale – expired <span th:text="${@displayFormat.date(expiry.date)}"></span></span>
         <span th:if="${expiry.nearExpiry}" class="badge text-bg-warning" th:text="|Expires in ${expiry.daysLeft} days|">Expiring</span>
-        <a th:href="@{/issued}" class="btn btn-link btn-sm ms-auto"><i class="bi bi-arrow-left"></i> Issued cheques</a>
+        <a th:if="${c.payment}" th:href="@{/issued/{id}/voucher(id=${c.id})}" class="btn btn-outline-secondary btn-sm ms-auto"
+           title="Payment voucher, made when the cheque was handed over"><i class="bi bi-file-earmark-text"></i> Payment voucher</a>
+        <a th:href="@{/issued}" class="btn btn-link btn-sm" th:classappend="${c.payment} ? '' : 'ms-auto'"><i class="bi bi-arrow-left"></i> Issued cheques</a>
     </div>
 
     <div class="row g-3">
@@ -65,7 +67,7 @@
                         <th:block th:if="${c.payment}">
                             <dt class="col-sm-4">Payment</dt>
                             <dd class="col-sm-8">
-                                <span class="font-monospace" th:text="${c.payment.number}">PAY</span>
+                                <a class="font-monospace" th:href="@{/issued/{id}/voucher(id=${c.id})}" th:text="${c.payment.number}">PAY</a>
                                 <span th:if="${c.payment.active}" class="badge text-bg-success">Active</span>
                                 <span th:unless="${c.payment.active}" class="badge text-bg-secondary" th:title="${c.payment.cancelReason}">Cancelled</span>
                                 <span class="small text-secondary" th:text="|on ${@displayFormat.date(c.payment.paymentDate)}|"></span>

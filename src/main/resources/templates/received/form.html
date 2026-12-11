@@ -55,7 +55,7 @@
                         <div class="invalid-feedback" th:errors="*{chequeDate}"></div>
                     </div>
                     <div class="col-md-3 mb-3">
-                        <label for="amount" class="form-label">Amount (Tk) <span class="text-danger">*</span></label>
+                        <label for="amount" class="form-label">Cheque amount (Tk) <span class="text-danger">*</span></label>
                         <input type="number" th:field="*{amount}" class="form-control text-end" min="0.01" step="0.01"
                                th:classappend="${#fields.hasErrors('amount')} ? 'is-invalid'">
                         <div class="invalid-feedback" th:errors="*{amount}"></div>
@@ -106,8 +106,14 @@
             <div class="card-body">
                 <p th:if="${form.partyId == null}" class="text-secondary small mb-0">Choose the customer to see their open invoices.</p>
                 <p th:if="${form.partyId != null and #lists.isEmpty(form.allocations)}" class="text-secondary small mb-0">This customer has no open invoices.</p>
-                <table class="table table-sm align-middle mb-0" th:unless="${#lists.isEmpty(form.allocations)}">
-                    <thead><tr><th>Invoice</th><th class="text-end">Outstanding</th><th class="text-end" style="width: 12rem">Paid by this cheque (Tk)</th></tr></thead>
+                <div th:unless="${#lists.isEmpty(form.allocations)}" class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <span class="small text-secondary me-auto">Split the <strong>cheque amount</strong> over the invoices it pays.
+                        It need not cover a whole invoice, and part of the cheque may be for something else.</span>
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="allocFill"><i class="bi bi-magic"></i> Apply cheque amount</button>
+                    <button type="button" class="btn btn-link btn-sm" id="allocClear">Clear</button>
+                </div>
+                <table class="table table-sm align-middle mb-0 alloc-table" data-kind="invoice" th:unless="${#lists.isEmpty(form.allocations)}">
+                    <thead><tr><th>Invoice</th><th class="text-end">Outstanding (Tk)</th><th class="text-end" style="width: 13rem">Apply to this invoice (Tk)</th></tr></thead>
                     <tbody>
                     <tr th:each="a, it : *{allocations}">
                         <td>
@@ -117,11 +123,12 @@
                             <span class="font-monospace" th:text="${a.number}">INV-1</span>
                         </td>
                         <td class="amount" th:text="${@displayFormat.amount(a.outstanding)}">0.00</td>
-                        <td><input type="number" th:field="*{allocations[__${it.index}__].amount}" class="form-control form-control-sm text-end"
-                                   min="0" step="0.01" th:attr="max=${a.outstanding}"></td>
+                        <td><input type="number" th:field="*{allocations[__${it.index}__].amount}" class="form-control form-control-sm text-end alloc-amount"
+                                   min="0" step="0.01" th:attr="max=${a.outstanding},data-outstanding=${a.outstanding}"></td>
                     </tr>
                     </tbody>
                 </table>
+                <div id="allocSummary" class="small mt-2" th:unless="${#lists.isEmpty(form.allocations)}"></div>
             </div>
         </div>
 
@@ -132,13 +139,17 @@
 
 <th:block layout:fragment="scripts">
     <script th:if="${ocrEnabled}" th:src="@{/js/cheque-scan.js}"></script>
+    <script th:src="@{/js/allocation.js}"></script>
     <script th:inline="javascript">
-        // Choosing a customer reloads the form with that customer's open invoices
+        // Choosing a customer reloads the form with that customer's open invoices.
+        // The URL sits alone in its own constant: Thymeleaf replaces the whole expression after an inlined
+        // value, so "/*[[...]]*/ '/x' + '?' + ..." would come out broken.
+        const newUrl = /*[[@{/received/new}]]*/ '/received/new';
         $('#partyId').on('change', function () {
             const params = new URLSearchParams({partyId: this.value});
             const replaces = $('#replacesId').val();
             if (replaces) params.set('replaces', replaces);
-            window.location = /*[[@{/received/new}]]*/ '/received/new' + '?' + params.toString();
+            window.location = newUrl + '?' + params.toString();
         });
     </script>
 </th:block>

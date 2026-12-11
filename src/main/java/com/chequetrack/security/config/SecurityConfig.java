@@ -28,7 +28,8 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 public class SecurityConfig {
 
         private static final String[] PUBLIC_RESOURCES = {
-                        "/login", "/css/**", "/js/**", "/images/**", "/webjars/**", "/favicon.ico", "/error",
+                        "/login", "/forgot-password", "/reset-password",
+                        "/css/**", "/js/**", "/images/**", "/webjars/**", "/favicon.ico", "/error",
                         "/actuator/health"
         };
 
@@ -92,7 +93,7 @@ public class SecurityConfig {
                                 .sessionManagement(s -> s.sessionFixation(fixation -> fixation.changeSessionId()))
                                 .headers(headers -> headers
                                                 .contentSecurityPolicy(csp -> csp.policyDirectives(
-                                                                "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                                                                "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
                                                                                 + "script-src 'self' 'unsafe-inline'; frame-ancestors 'none'")));
                 return http.build();
         }

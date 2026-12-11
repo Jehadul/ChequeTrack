@@ -106,13 +106,15 @@
             <a sec:authorize="hasAuthority('LAYOUT_MANAGE')" class="nav-link" th:href="@{/printing/printers}">
                 <i class="bi bi-gear me-2"></i>Printers</a>
 
-            <div sec:authorize="hasAnyAuthority('INVOICE_VIEW','PARTY_VIEW')" class="nav-section">Accounts</div>
+            <div sec:authorize="hasAnyAuthority('INVOICE_VIEW','PARTY_VIEW','EMPLOYEE_VIEW')" class="nav-section">Accounts</div>
                 <a sec:authorize="hasAuthority('INVOICE_VIEW')" class="nav-link" th:href="@{/setup/invoices}">
                     <i class="bi bi-receipt me-2"></i>Customer invoices</a>
                 <a sec:authorize="hasAuthority('INVOICE_VIEW')" class="nav-link" th:href="@{/setup/bills}">
                     <i class="bi bi-file-earmark-text me-2"></i>Supplier bills</a>
                 <a sec:authorize="hasAuthority('PARTY_VIEW')" class="nav-link" th:href="@{/setup/parties}">
                     <i class="bi bi-person-vcard me-2"></i>Customers &amp; suppliers</a>
+                <a sec:authorize="hasAuthority('EMPLOYEE_VIEW')" class="nav-link" th:href="@{/employees}">
+                    <i class="bi bi-person-badge me-2"></i>Employees</a>
 
                 <div sec:authorize="hasAnyAuthority('BANK_VIEW','SETTINGS_MANAGE')" class="nav-section">Setup</div>
                 <a sec:authorize="hasAuthority('BANK_VIEW')" class="nav-link" th:href="@{/setup/accounts}">

@@ -85,6 +85,15 @@ public class TransitionService {
         }
 
         AppUserPrincipal user = CurrentUser.get();
+        // a request nobody can see or decide would wait for ever: refuse it and say what to fix
+        for (RequiredStep step : steps) {
+            if (!requestRepository.hasApprover(record.getCompanyId(), record.getBranchId(), step.roleId(), user.getId())) {
+                String branch = requestRepository.branchCode(record.getBranchId());
+                throw new BusinessException("This needs approval by the " + step.roleName() + " role, but no active "
+                        + step.roleName() + " (other than you) has access to branch " + branch + ". Ask an administrator to "
+                        + "add branch " + branch + " to a user with that role (Admin → Users → Edit), then try again.");
+            }
+        }
         ApprovalRequest request = ApprovalRequest.create(record.getCompanyId(), record.getBranchId(), recordType, recordId,
                 record.lifecycleLabel(), transition.approval(), transition.action(), record.approvalAmount(), reason,
                 input.payload(), user.getId(), user.getUsername(), clock.instant());

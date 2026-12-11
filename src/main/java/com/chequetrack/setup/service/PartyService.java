@@ -64,7 +64,7 @@ public class PartyService {
     @Transactional(readOnly = true)
     @PreAuthorize(MANAGE)
     public PartyForm editForm(Long id) {
-        Party p = get(id);
+        Party p = editable(get(id));
         PartyForm form = new PartyForm();
         form.setId(p.getId());
         form.setVersion(p.getVersion());
@@ -82,6 +82,9 @@ public class PartyService {
     @Transactional
     @PreAuthorize(MANAGE)
     public Party create(PartyForm form) {
+        if (form.getPartyType() == PartyType.EMPLOYEE) {
+            throw new BusinessException("Add employees from the Employees page.");
+        }
         if (partyRepository.existsByCompanyIdAndCodeIgnoreCase(companyId(), form.getCode().trim())) {
             throw new BusinessException("Code '" + form.getCode().trim().toUpperCase() + "' is already used.");
         }
@@ -96,7 +99,10 @@ public class PartyService {
     @Transactional
     @PreAuthorize(MANAGE)
     public void update(Long id, PartyForm form) {
-        Party party = get(id);
+        Party party = editable(get(id));
+        if (form.getPartyType() == PartyType.EMPLOYEE) {
+            throw new BusinessException("Choose customer, supplier or both.");
+        }
         party.checkVersion(form.getVersion());
         Changes changes = new Changes()
                 .add("type", party.getPartyType(), form.getPartyType())
@@ -115,12 +121,20 @@ public class PartyService {
     @Transactional
     @PreAuthorize(MANAGE)
     public void setActive(Long id, boolean active) {
-        Party party = get(id);
+        Party party = editable(get(id));
         if (party.isActive() != active) {
             party.setActive(active);
             events.publishEvent(AuditEvent.of(active ? "PARTY_ACTIVATED" : "PARTY_DEACTIVATED", "Party", party.getId(),
                     (active ? "Activated " : "Deactivated ") + party.getLabel()));
         }
+    }
+
+    /** An employee's party is kept in step with the employee record, so it is changed only from there. */
+    private static Party editable(Party party) {
+        if (party.getPartyType() == PartyType.EMPLOYEE) {
+            throw new BusinessException(party.getName() + " is an employee. Change them from the Employees page.");
+        }
+        return party;
     }
 
     private static void apply(Party party, PartyForm form) {
@@ -135,7 +149,10 @@ public class PartyService {
         if (role == PartyType.SUPPLIER) {
             return EnumSet.of(PartyType.SUPPLIER, PartyType.BOTH);
         }
-        return EnumSet.allOf(PartyType.class);
+        if (role == PartyType.EMPLOYEE) {
+            return EnumSet.of(PartyType.EMPLOYEE);
+        }
+        return EnumSet.of(PartyType.CUSTOMER, PartyType.SUPPLIER, PartyType.BOTH);
     }
 
     static String escapeLike(String s) {

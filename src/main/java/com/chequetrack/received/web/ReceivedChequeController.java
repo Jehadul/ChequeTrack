@@ -20,7 +20,13 @@ import com.chequetrack.received.service.ChequeScanService;
 import com.chequetrack.received.service.ReceivedChequeLifecycle;
 import com.chequetrack.received.service.ReceivedChequeService;
 import com.chequetrack.security.service.CurrentUser;
+import com.chequetrack.common.domain.AmountInWords;
+import com.chequetrack.organization.service.CompanyService;
 import com.chequetrack.setup.domain.CompanySettings;
+import com.chequetrack.setup.domain.OpenItem;
+import com.chequetrack.setup.domain.OpenItemStatus;
+import com.chequetrack.setup.domain.OpenItemType;
+import com.chequetrack.setup.service.OpenItemService;
 import com.chequetrack.setup.domain.PartyType;
 import com.chequetrack.setup.domain.Reason;
 import com.chequetrack.setup.domain.ReasonType;
@@ -45,6 +51,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.EnumSet;
@@ -83,6 +90,8 @@ public class ReceivedChequeController {
     private final AttachmentService attachmentService;
     private final BranchScope branchScope;
     private final ChequeScanService scanService;
+    private final OpenItemService openItemService;
+    private final CompanyService companyService;
     private final Clock clock;
 
     public ReceivedChequeController(ReceivedChequeService chequeService,
@@ -95,6 +104,8 @@ public class ReceivedChequeController {
                                     AttachmentService attachmentService,
                                     BranchScope branchScope,
                                     ChequeScanService scanService,
+                                    OpenItemService openItemService,
+                                    CompanyService companyService,
                                     Clock clock) {
         this.chequeService = chequeService;
         this.transitionService = transitionService;
@@ -106,6 +117,8 @@ public class ReceivedChequeController {
         this.attachmentService = attachmentService;
         this.branchScope = branchScope;
         this.scanService = scanService;
+        this.openItemService = openItemService;
+        this.companyService = companyService;
         this.clock = clock;
     }
 
@@ -140,14 +153,33 @@ public class ReceivedChequeController {
     @GetMapping("/new")
     @PreAuthorize(MANAGE)
     public String newForm(@RequestParam(required = false) Long partyId,
-                          @RequestParam(required = false) Long replaces, Model model) {
+                          @RequestParam(required = false) Long replaces,
+                          @RequestParam(required = false) Long invoiceId,
+                          Model model, RedirectAttributes redirect) {
         ChequeForm form = new ChequeForm();
         form.setPartyId(partyId);
         form.setReplacesId(replaces);
         form.setReceivedDate(LocalDate.now(clock));
         form.setChequeDate(LocalDate.now(clock));
         form.setBranchId(CurrentUser.get().getHomeBranchId());
-        form.setAllocations(chequeService.allocationLines(partyId));
+        if (invoiceId != null) {
+            // "Receive cheque" on an invoice page: customer, branch, amount and the invoice line filled in
+            OpenItem invoice = openItemService.get(invoiceId);
+            if (invoice.getItemType() != OpenItemType.INVOICE || invoice.getOutstanding().signum() <= 0
+                    || invoice.getStatus() == OpenItemStatus.CANCELLED) {
+                redirect.addFlashAttribute("errorMessage", "Invoice " + invoice.getNumber() + " has nothing left to receive.");
+                return "redirect:/setup/invoices/" + invoiceId;
+            }
+            form.setPartyId(invoice.getParty().getId());
+            form.setBranchId(invoice.getBranchId());
+            form.setAmount(invoice.getOutstanding());
+            form.setNarration("Against invoice " + invoice.getNumber());
+        }
+        form.setAllocations(chequeService.allocationLines(form.getPartyId()));
+        if (invoiceId != null) {
+            form.getAllocations().stream().filter(a -> invoiceId.equals(a.getOpenItemId()))
+                    .forEach(a -> a.setAmount(a.getOutstanding()));
+        }
         model.addAttribute("form", form);
         return showForm(model);
     }
@@ -197,8 +229,10 @@ public class ReceivedChequeController {
             try {
                 List<ReceivedCheque> created = chequeService.createSeries(form);
                 redirect.addFlashAttribute("successMessage", created.size() + " cheques recorded ("
-                        + created.get(0).getChequeNumber() + " to " + created.get(created.size() - 1).getChequeNumber() + ").");
-                return "redirect:/received?tab=in-hand&partyId=" + form.getPartyId();
+                        + created.get(0).getChequeNumber() + " to " + created.get(created.size() - 1).getChequeNumber()
+                        + "). Print this acknowledgement for the customer.");
+                // straight to the acknowledgement the customer gets for their post-dated cheques
+                return "redirect:/received/acknowledgement?partyId=" + form.getPartyId() + "&date=" + form.getReceivedDate();
             } catch (BusinessException ex) {
                 binding.reject("cheque", ex.getMessage());
             }
@@ -242,6 +276,46 @@ public class ReceivedChequeController {
             redirect.addFlashAttribute("errorMessage", ex.getMessage());
         }
         return "redirect:/received/" + id;
+    }
+
+    // ---- documents for the customer ------------------------------------------------------------
+
+    /**
+     * Cheque acknowledgement: every cheque received from one customer on one day (a single cheque or a series of
+     * post-dated cheques), accepted subject to encashment. Not a money receipt.
+     */
+    @GetMapping("/acknowledgement")
+    public String acknowledgement(@RequestParam Long partyId,
+                                  @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date, Model model) {
+        List<ReceivedCheque> cheques = chequeService.receivedOn(partyId, date);
+        if (cheques.isEmpty()) {
+            throw new com.chequetrack.common.exception.NotFoundException("Cheques of this customer received on", date);
+        }
+        BigDecimal total = cheques.stream().map(ReceivedCheque::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        model.addAttribute("cheques", cheques);
+        model.addAttribute("party", cheques.get(0).getParty());
+        model.addAttribute("date", date);
+        model.addAttribute("total", total);
+        model.addAttribute("totalWords", AmountInWords.taka(total));
+        model.addAttribute("ackNumber", "ACK-" + cheques.get(0).getParty().getCode() + "-" + date.toString().replace("-", ""));
+        model.addAttribute("company", companyService.current());
+        model.addAttribute("today", LocalDate.now(clock));
+        return "received/acknowledgement";
+    }
+
+    /** Money receipt of a cleared cheque, with the invoices it settled. */
+    @GetMapping("/{id}/receipt")
+    public String receipt(@PathVariable Long id, Model model, RedirectAttributes redirect) {
+        ReceivedCheque c = chequeService.get(id);
+        if (c.getReceipt() == null) {
+            redirect.addFlashAttribute("errorMessage", "A money receipt is made when the cheque clears. Print the cheque acknowledgement instead.");
+            return "redirect:/received/" + id;
+        }
+        model.addAttribute("c", c);
+        model.addAttribute("r", c.getReceipt());
+        model.addAttribute("words", AmountInWords.taka(c.getReceipt().getAmount()));
+        model.addAttribute("company", companyService.current());
+        return "received/receipt";
     }
 
     // ---- one cheque ----------------------------------------------------------------------------

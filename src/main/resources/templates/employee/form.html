@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/main}">
+<head>
+    <title>Employee</title>
+</head>
+<body>
+<th:block layout:fragment="content">
+    <h1 class="h4 mb-3"><i class="bi bi-person-badge"></i>
+        <span th:text="${form.id == null} ? 'New employee' : |Edit ${employee.label}|">New employee</span></h1>
+
+    <form th:action="${form.id == null} ? @{/employees} : @{/employees/{id}(id=${form.id})}" th:object="${form}"
+          method="post" novalidate style="max-width: 980px">
+        <input type="hidden" th:field="*{version}">
+        <div th:replace="~{fragments/forms :: globalErrors}"></div>
+
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold">Employee</div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3 mb-3">
+                        <label for="code" class="form-label">Employee code <span class="text-danger">*</span></label>
+                        <input type="text" th:field="*{code}" class="form-control font-monospace" maxlength="16"
+                               th:readonly="${form.id != null}" th:classappend="${#fields.hasErrors('code')} ? 'is-invalid'">
+                        <div class="invalid-feedback" th:errors="*{code}"></div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label for="fullName" class="form-label">Full name <span class="text-danger">*</span></label>
+                        <input type="text" th:field="*{fullName}" class="form-control" maxlength="150"
+                               th:classappend="${#fields.hasErrors('fullName')} ? 'is-invalid'">
+                        <div class="invalid-feedback" th:errors="*{fullName}"></div>
+                        <div class="form-text">Printed on the cheque as the payee (it can be changed per cheque).</div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label for="branchId" class="form-label">Branch</label>
+                        <select th:field="*{branchId}" class="form-select">
+                            <option th:each="b : ${branches}" th:value="${b.id}" th:text="${b.label}">HO</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label for="designation" class="form-label">Designation</label>
+                        <input type="text" th:field="*{designation}" class="form-control" maxlength="100">
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label for="department" class="form-label">Department</label>
+                        <input type="text" th:field="*{department}" class="form-control" maxlength="100">
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label for="joinDate" class="form-label">Joining date</label>
+                        <input type="date" th:field="*{joinDate}" class="form-control">
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label for="phone" class="form-label">Phone</label>
+                        <input type="text" th:field="*{phone}" class="form-control" maxlength="50">
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label for="email" class="form-label">Email</label>
+                        <input type="email" th:field="*{email}" class="form-control" maxlength="150"
+                               th:classappend="${#fields.hasErrors('email')} ? 'is-invalid'">
+                        <div class="invalid-feedback" th:errors="*{email}"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header bg-white fw-semibold">Salary and bank account</div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3 mb-3">
+                        <label for="monthlySalary" class="form-label">Monthly salary (Tk) <span class="text-danger">*</span></label>
+                        <input type="number" th:field="*{monthlySalary}" class="form-control text-end" min="0" step="0.01"
+                               th:classappend="${#fields.hasErrors('monthlySalary')} ? 'is-invalid'">
+                        <div class="invalid-feedback" th:errors="*{monthlySalary}"></div>
+                        <div class="form-text">Filled in when you write a salary cheque; you can change it per cheque.</div>
+                    </div>
+                    <div class="col-md-5 mb-3">
+                        <label for="bankBranchId" class="form-label">Employee's bank branch</label>
+                        <select th:field="*{bankBranchId}" class="form-select">
+                            <option value="">Not given</option>
+                            <option th:each="bb : ${bankBranches}" th:value="${bb.id}" th:text="${bb.label}">Bank, branch</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label for="bankAccountNumber" class="form-label">Employee's account number</label>
+                        <input type="text" th:field="*{bankAccountNumber}" class="form-control font-monospace" maxlength="30"
+                               th:classappend="${#fields.hasErrors('bankAccountNumber')} ? 'is-invalid'">
+                        <div class="invalid-feedback" th:errors="*{bankAccountNumber}"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Save employee</button>
+        <a th:href="${form.id == null} ? @{/employees} : @{/employees/{id}(id=${form.id})}" class="btn btn-outline-secondary">Cancel</a>
+    </form>
+</th:block>
+</body>
+</html>

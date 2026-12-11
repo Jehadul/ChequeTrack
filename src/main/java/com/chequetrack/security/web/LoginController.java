@@ -21,6 +21,7 @@ public class LoginController {
     @GetMapping("/login")
     public String login(@RequestParam(required = false) String error,
                         @RequestParam(required = false) String logout,
+                        @RequestParam(required = false) String reset,
                         Authentication authentication,
                         Model model) {
         if (authentication != null && !(authentication instanceof AnonymousAuthenticationToken)
@@ -37,6 +38,8 @@ public class LoginController {
         }
         if (logout != null) {
             model.addAttribute("loginInfo", "You have been logged out.");
+        } else if (reset != null) {
+            model.addAttribute("loginInfo", "Your password has been reset. You can now log in with your new password.");
         }
         return "login";
     }

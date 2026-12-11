@@ -58,4 +58,16 @@ public interface ReceivedChequeRepository extends JpaRepository<ReceivedCheque, 
             nativeQuery = true)
     boolean identityTaken(@Param("companyId") Long companyId, @Param("bankId") Long bankId,
                           @Param("account") String account, @Param("number") String number);
+
+    /** Cheques of one customer received on one day (not cancelled), for the acknowledgement. Branch-filtered. */
+    @Query("select c from ReceivedCheque c join fetch c.party join fetch c.drawerBank join fetch c.drawerBankBranch "
+            + "where c.party.id = :partyId and c.receivedDate = :date "
+            + "and c.status <> com.chequetrack.lifecycle.domain.ReceivedStatus.CANCELLED order by c.chequeDate, c.chequeNumber")
+    List<ReceivedCheque> findReceivedOn(@Param("partyId") Long partyId, @Param("date") LocalDate date);
+
+    /** Ids of cheques whose number (spaces removed, lower case) matches the pattern; for the audit log search. */
+    @Query(value = "select id from received_cheque where company_id = :companyId "
+            + "and lower(replace(cheque_number, ' ', '')) like :pattern order by id desc limit :max",
+            nativeQuery = true)
+    List<Long> findIdsByNumberLike(@Param("companyId") Long companyId, @Param("pattern") String pattern, @Param("max") int max);
 }

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+  Pieces shared by the printed documents (cheque acknowledgement, money receipt, payment voucher).
+  Each document page wraps its content in <div class="card print-doc"> and has a Print button (d-print-none).
+-->
+
+<!-- Company letterhead with the document title, number and date on the right. -->
+<div th:fragment="header(company, title, numberLabel, number, date)" class="doc-head">
+    <div>
+        <div class="doc-company" th:text="${company.name}">Company</div>
+        <div class="small text-secondary" th:if="${company.address}" th:text="${company.address}">Address</div>
+        <div class="small text-secondary">
+            <span th:if="${company.phone}" th:text="|Phone ${company.phone}|"></span>
+            <span th:if="${company.phone != null and company.email != null}"> · </span>
+            <span th:if="${company.email}" th:text="${company.email}"></span>
+        </div>
+    </div>
+    <div class="text-end">
+        <div class="doc-title" th:text="${title}">TITLE</div>
+        <div><span class="text-secondary" th:text="${numberLabel}">No.</span> <strong class="font-monospace" th:text="${number}">0001</strong></div>
+        <div><span class="text-secondary">Date</span> <strong th:text="${@displayFormat.date(date)}">date</strong></div>
+    </div>
+</div>
+
+<!-- Two (or three) signature lines at the foot of a document. -->
+<div th:fragment="signatures(left, right)" class="doc-signatures">
+    <div><div class="doc-sign-line"></div><span th:text="${left}">Left</span></div>
+    <div><div class="doc-sign-line"></div><span th:text="${right}">Right</span></div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      layout:decorate="~{layout/main}">
+<head>
+    <title>Employees</title>
+</head>
+<body>
+<th:block layout:fragment="content">
+    <div class="d-flex align-items-center mb-3">
+        <h1 class="h4 mb-0"><i class="bi bi-person-badge"></i> Employees</h1>
+        <a sec:authorize="hasAuthority('EMPLOYEE_MANAGE')" th:href="@{/employees/new}"
+           class="btn btn-primary btn-sm ms-auto"><i class="bi bi-plus-lg"></i> New employee</a>
+    </div>
+
+    <form th:action="@{/employees}" method="get" class="d-flex flex-wrap gap-2 mb-3">
+        <div class="btn-group btn-group-sm" role="group">
+            <a th:href="@{/employees(status='active', q=${q})}" class="btn" th:classappend="${status == 'active'} ? 'btn-primary' : 'btn-outline-primary'">Active</a>
+            <a th:href="@{/employees(status='inactive', q=${q})}" class="btn" th:classappend="${status == 'inactive'} ? 'btn-primary' : 'btn-outline-primary'">Inactive</a>
+            <a th:href="@{/employees(status='all', q=${q})}" class="btn" th:classappend="${status == 'all'} ? 'btn-primary' : 'btn-outline-primary'">All</a>
+        </div>
+        <input type="hidden" name="status" th:value="${status}">
+        <div class="input-group input-group-sm" style="max-width: 340px">
+            <input type="search" name="q" class="form-control" placeholder="Search code, name, designation, department" th:value="${q}">
+            <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-search"></i></button>
+        </div>
+    </form>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>Designation</th>
+                    <th>Department</th>
+                    <th class="text-end">Monthly salary (Tk)</th>
+                    <th>Status</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="e : ${employees.content}">
+                    <td class="fw-semibold"><a th:href="@{/employees/{id}(id=${e.id})}" th:text="${e.code}">E001</a></td>
+                    <td><a class="text-reset" th:href="@{/employees/{id}(id=${e.id})}" th:text="${e.fullName}">Name</a></td>
+                    <td th:text="${e.designation}"></td>
+                    <td th:text="${e.department}"></td>
+                    <td class="amount" th:text="${@displayFormat.amount(e.monthlySalary)}">0.00</td>
+                    <td><span th:replace="~{fragments/forms :: activeBadge(${e.active})}"></span></td>
+                </tr>
+                <tr th:if="${employees.empty}">
+                    <td colspan="6" class="text-center text-secondary py-4">No employees found.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="card-footer bg-white d-flex align-items-center small" th:if="${employees.totalPages > 1}">
+            <span class="text-secondary" th:text="|Page ${employees.number + 1} of ${employees.totalPages} · ${employees.totalElements} employees|"></span>
+            <nav class="ms-auto">
+                <a th:if="${employees.hasPrevious()}" class="btn btn-outline-secondary btn-sm"
+                   th:href="@{/employees(status=${status}, q=${q}, page=${employees.number - 1})}"><i class="bi bi-chevron-left"></i></a>
+                <a th:if="${employees.hasNext()}" class="btn btn-outline-secondary btn-sm"
+                   th:href="@{/employees(status=${status}, q=${q}, page=${employees.number + 1})}"><i class="bi bi-chevron-right"></i></a>
+            </nav>
+        </div>
+    </div>
+</th:block>
+</body>
+</html>

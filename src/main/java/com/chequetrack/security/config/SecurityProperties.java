@@ -11,7 +11,8 @@ import org.springframework.validation.annotation.Validated;
 public record SecurityProperties(@Valid Password password,
         @Valid Lockout lockout,
         @Valid Jwt jwt,
-        @Valid Bootstrap bootstrap) {
+        @Valid Bootstrap bootstrap,
+        @Valid PasswordReset passwordReset) {
 
     /**
      * Password rules. {@code expiryDays = 0} turns expiry off;
@@ -38,5 +39,9 @@ public record SecurityProperties(@Valid Password password,
      * generate one.
      */
     public record Bootstrap(@NotBlank String adminUsername, String adminPassword) {
+    }
+
+    /** Self-service password reset link lifetime and resend cooldown. */
+    public record PasswordReset(@Min(5) int expiryMinutes, @Min(0) int cooldownSeconds) {
     }
 }

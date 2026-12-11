@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/main}">
+<head>
+    <title th:text="|Payment voucher ${p.number}|">Payment voucher</title>
+</head>
+<body>
+<th:block layout:fragment="content">
+    <div class="d-flex align-items-center gap-2 mb-3 d-print-none">
+        <h1 class="h4 mb-0"><i class="bi bi-file-earmark-text"></i> Payment voucher</h1>
+        <span th:unless="${p.active}" class="badge text-bg-danger" th:title="${p.cancelReason}">Cancelled</span>
+        <button type="button" class="btn btn-primary btn-sm ms-auto" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
+        <a th:href="@{/issued/{id}(id=${c.id})}" class="btn btn-link btn-sm"><i class="bi bi-arrow-left"></i> Cheque <span th:text="${c.chequeNumber}"></span></a>
+    </div>
+
+    <div class="card print-doc" th:classappend="${p.active} ? '' : 'doc-void'">
+        <div class="card-body">
+            <div th:replace="~{fragments/doc :: header(${company}, 'PAYMENT VOUCHER', 'Voucher no.', ${p.number}, ${p.paymentDate})}"></div>
+
+            <div th:unless="${p.active}" class="doc-cancelled mt-3">
+                <strong>CANCELLED</strong> <span th:text="${p.cancelReason}"></span> This voucher is no longer valid.
+            </div>
+
+            <dl class="row doc-fields mt-3 mb-2">
+                <dt class="col-sm-3">Paid to</dt>
+                <dd class="col-sm-9"><strong th:text="${c.payeeName}">Payee</strong>
+                    <span class="text-secondary" th:if="${c.payeeName != c.party.name}" th:text="|(${c.party.name})|"></span>
+                    <span class="text-secondary" th:text="|· ${c.party.code}|"></span></dd>
+                <dt class="col-sm-3">The sum of</dt>
+                <dd class="col-sm-9"><strong th:text="|Tk ${@displayFormat.amount(p.amount)}|">Tk 0.00</strong>
+                    <div><em th:text="${words}">words</em></div></dd>
+                <dt class="col-sm-3">By cheque</dt>
+                <dd class="col-sm-9">
+                    No. <strong class="font-monospace" th:text="${c.chequeNumber}"></strong>
+                    dated <span th:text="${@displayFormat.date(c.chequeDate)}"></span>,
+                    <span th:text="${c.crossing.label}">A/C Payee only</span>
+                </dd>
+                <dt class="col-sm-3">Drawn on</dt>
+                <dd class="col-sm-9"><span th:text="${c.account.bankBranch.label}"></span>,
+                    A/C <span class="font-monospace" th:text="${c.account.accountNumber}"></span></dd>
+                <dt class="col-sm-3">Cheque handed to</dt>
+                <dd class="col-sm-9"><span th:text="${c.handedOverTo}"></span> on <span th:text="${@displayFormat.date(c.handedOverOn)}"></span></dd>
+                <dt class="col-sm-3" th:if="${c.narration}">Narration</dt>
+                <dd class="col-sm-9" th:if="${c.narration}" th:text="${c.narration}"></dd>
+            </dl>
+
+            <div th:unless="${#lists.isEmpty(c.bills)}">
+                <div class="fw-semibold mb-1">Against</div>
+                <table class="table table-bordered table-sm align-middle mb-2">
+                    <thead><tr><th>Bill</th><th>Bill date</th><th class="text-end">Bill amount (Tk)</th><th class="text-end">Paid by this cheque (Tk)</th></tr></thead>
+                    <tbody>
+                    <tr th:each="b : ${c.bills}">
+                        <td class="font-monospace" th:text="${b.bill.number}"></td>
+                        <td th:text="${@displayFormat.date(b.bill.itemDate)}"></td>
+                        <td class="amount" th:text="${@displayFormat.amount(b.bill.amount)}"></td>
+                        <td class="amount" th:text="${@displayFormat.amount(b.settledAmount)}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p th:if="${#lists.isEmpty(c.bills)}" class="small text-secondary">Paid on account (not against a particular bill).</p>
+            <p class="small text-secondary mb-0" th:if="${c.chequeDate.isAfter(p.paymentDate)}">
+                This is a post-dated cheque: the bank will pay it on or after
+                <span th:text="${@displayFormat.date(c.chequeDate)}"></span>.
+            </p>
+
+            <div class="doc-signatures doc-signatures-3">
+                <div><div class="doc-sign-line"></div>Prepared by</div>
+                <div><div class="doc-sign-line"></div>Approved by</div>
+                <div><div class="doc-sign-line"></div>Cheque received by (payee)</div>
+            </div>
+        </div>
+    </div>
+</th:block>
+</body>
+</html>

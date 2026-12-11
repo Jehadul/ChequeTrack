@@ -38,6 +38,16 @@ public class MailRenderer {
         return templateEngine.process("mail/alert", ctx);
     }
 
+    /** Self-service password reset email with a one-time link. */
+    public String passwordReset(String fullName, String username, String resetLink, int expiryMinutes) {
+        Context ctx = context();
+        ctx.setVariable("fullName", fullName);
+        ctx.setVariable("username", username);
+        ctx.setVariable("resetLink", resetLink);
+        ctx.setVariable("expiryMinutes", expiryMinutes);
+        return templateEngine.process("mail/password-reset", ctx);
+    }
+
     private Context context() {
         Context ctx = new Context(Locale.ENGLISH);
         ctx.setVariable("fmt", format);

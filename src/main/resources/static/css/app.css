@@ -364,3 +364,23 @@ body {
     height: 18%;
     border-top: 2px dashed #ffc107;
 }
+
+/* Printed documents: cheque acknowledgement, money receipt, payment voucher */
+.print-doc { max-width: 900px; }
+.doc-head { display: flex; justify-content: space-between; gap: 1rem; padding-bottom: .75rem; border-bottom: 2px solid var(--bs-body-color); }
+.doc-company { font-size: 1.25rem; font-weight: 700; }
+.doc-title { font-size: 1.1rem; font-weight: 700; letter-spacing: .04em; }
+.doc-fields dt { font-weight: 500; color: var(--bs-secondary-color); }
+.doc-signatures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3rem; margin-top: 4rem; font-size: .875rem; }
+.doc-signatures-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; }
+.doc-sign-line { border-top: 1px solid var(--bs-body-color); margin-bottom: .25rem; }
+
+@media print {
+    .print-doc { border: none; max-width: none; }
+    .print-doc .card-body { padding: 0; }
+}
+/* a cancelled receipt or voucher: a red notice and a watermark that also print */
+.doc-cancelled { border: 2px solid #dc3545; color: #dc3545; padding: .5rem .75rem; border-radius: .25rem; }
+.doc-void { position: relative; }
+.doc-void::after { content: "CANCELLED"; position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) rotate(-20deg);
+    font-size: 5rem; font-weight: 700; color: rgba(220, 53, 69, .15); letter-spacing: .1em; pointer-events: none; }

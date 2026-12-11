@@ -18,7 +18,7 @@ public class AccountWebConfig implements WebMvcConfigurer {
         registry.addInterceptor(passwordChangeRequiredInterceptor)
                 .addPathPatterns("/**")
                 .excludePathPatterns(PasswordChangeRequiredInterceptor.CHANGE_PASSWORD_URL,
-                        "/login", "/logout", "/error", "/api/**",
+                        "/login", "/logout", "/forgot-password", "/reset-password", "/error", "/api/**",
                         "/css/**", "/js/**", "/images/**", "/webjars/**", "/favicon.ico");
     }
 }

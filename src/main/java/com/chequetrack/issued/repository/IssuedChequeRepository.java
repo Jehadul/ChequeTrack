@@ -64,4 +64,10 @@ public interface IssuedChequeRepository extends JpaRepository<IssuedCheque, Long
     @Query("select c from IssuedCheque c where c.reissueOfId = :id "
             + "and c.status <> com.chequetrack.lifecycle.domain.IssuedStatus.CANCELLED")
     List<IssuedCheque> findReissues(@Param("id") Long id);
+
+    /** Ids of cheques whose number (spaces removed, lower case) matches the pattern; for the audit log search. */
+    @Query(value = "select id from issued_cheque where company_id = :companyId "
+            + "and lower(replace(cheque_number, ' ', '')) like :pattern order by id desc limit :max",
+            nativeQuery = true)
+    List<Long> findIdsByNumberLike(@Param("companyId") Long companyId, @Param("pattern") String pattern, @Param("max") int max);
 }

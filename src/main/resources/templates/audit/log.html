@@ -17,20 +17,24 @@
 
     <form th:action="@{/audit}" method="get" class="card card-body mb-3">
         <div class="row g-2 align-items-end">
-            <div class="col-6 col-md-2">
+            <div class="col-6 col-md-4 col-xl">
                 <label for="from" class="form-label small mb-1">From</label>
                 <input type="date" id="from" name="from" class="form-control form-control-sm" th:value="${filter.from}">
             </div>
-            <div class="col-6 col-md-2">
+            <div class="col-6 col-md-4 col-xl">
                 <label for="to" class="form-label small mb-1">To</label>
                 <input type="date" id="to" name="to" class="form-control form-control-sm" th:value="${filter.to}">
             </div>
-            <div class="col-6 col-md-2">
-                <label for="username" class="form-label small mb-1">User</label>
-                <input type="text" id="username" name="username" class="form-control form-control-sm"
-                       th:value="${filter.username}" maxlength="100">
+            <div class="col-12 col-md-8 col-xl-4">
+                <label for="q" class="form-label small mb-1">Search</label>
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                    <input type="search" id="q" name="q" class="form-control" th:value="${filter.q}" maxlength="100"
+                           placeholder="Cheque number, user, name, amount, action…"
+                           title="Matches the cheque number (all entries of that cheque), the username, the description, the action and the record type. Part of a word is enough; spaces and case are ignored.">
+                </div>
             </div>
-            <div class="col-6 col-md-2">
+            <div class="col-6 col-md-4 col-xl">
                 <label for="action" class="form-label small mb-1">Action</label>
                 <select id="action" name="action" class="form-select form-select-sm">
                     <option value="">All</option>
@@ -38,7 +42,7 @@
                             th:selected="${a == filter.action}">ACTION</option>
                 </select>
             </div>
-            <div class="col-6 col-md-2">
+            <div class="col-6 col-md-4 col-xl">
                 <label for="entityType" class="form-label small mb-1">Record type</label>
                 <select id="entityType" name="entityType" class="form-select form-select-sm">
                     <option value="">All</option>
@@ -46,7 +50,7 @@
                             th:selected="${t == filter.entityType}">Type</option>
                 </select>
             </div>
-            <div class="col-6 col-md-2 d-flex gap-1">
+            <div class="col-12 col-md-4 col-xl-auto d-flex gap-1">
                 <button type="submit" class="btn btn-primary btn-sm flex-fill"><i class="bi bi-funnel"></i> Filter</button>
                 <a th:href="@{/audit}" class="btn btn-outline-secondary btn-sm" title="Clear filters"><i class="bi bi-x-lg"></i></a>
             </div>
@@ -60,10 +64,10 @@
                   th:text="|${entries.number * entries.size + 1}–${entries.number * entries.size + entries.numberOfElements} of ${entries.totalElements}|">1–50 of 120</span>
             <nav class="ms-auto">
                 <a th:if="${entries.hasPrevious()}" class="btn btn-outline-secondary btn-sm"
-                   th:href="@{/audit(from=${filter.from}, to=${filter.to}, username=${filter.username}, action=${filter.action}, entityType=${filter.entityType}, page=${entries.number - 1})}">
+                   th:href="@{/audit(from=${filter.from}, to=${filter.to}, q=${filter.q}, action=${filter.action}, entityType=${filter.entityType}, page=${entries.number - 1})}">
                     <i class="bi bi-chevron-left"></i> Newer</a>
                 <a th:if="${entries.hasNext()}" class="btn btn-outline-secondary btn-sm"
-                   th:href="@{/audit(from=${filter.from}, to=${filter.to}, username=${filter.username}, action=${filter.action}, entityType=${filter.entityType}, page=${entries.number + 1})}">
+                   th:href="@{/audit(from=${filter.from}, to=${filter.to}, q=${filter.q}, action=${filter.action}, entityType=${filter.entityType}, page=${entries.number + 1})}">
                     Older <i class="bi bi-chevron-right"></i></a>
             </nav>
         </div>

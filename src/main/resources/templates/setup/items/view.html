@@ -12,7 +12,18 @@
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
         <h1 class="h4 mb-0"><span th:text="${item.itemType.label}">Invoice</span> <span th:text="${item.number}">INV-1</span></h1>
         <span th:replace="~{fragments/forms :: itemStatus(${item.status})}"></span>
-        <a th:href="@{/attachments/OpenItem/{id}(id=${item.id})}" class="btn btn-outline-secondary btn-sm ms-auto">
+        <span class="ms-auto"></span>
+        <th:block th:with="open=${item.status.name() == 'OPEN' or item.status.name() == 'PARTLY_SETTLED'}">
+            <a sec:authorize="hasAuthority('RECEIVED_MANAGE')" th:if="${open and item.itemType.name() == 'INVOICE'}"
+               th:href="@{/received/new(invoiceId=${item.id})}" class="btn btn-primary btn-sm"
+               title="Opens Receive cheque with this customer, the outstanding amount and this invoice filled in">
+                <i class="bi bi-box-arrow-in-down"></i> Receive cheque</a>
+            <a sec:authorize="hasAuthority('ISSUED_MANAGE')" th:if="${open and item.itemType.name() == 'BILL'}"
+               th:href="@{/issued/new(billId=${item.id})}" class="btn btn-primary btn-sm"
+               title="Opens a new cheque with this supplier, the outstanding amount and this bill filled in">
+                <i class="bi bi-box-arrow-up"></i> Pay by cheque</a>
+        </th:block>
+        <a th:href="@{/attachments/OpenItem/{id}(id=${item.id})}" class="btn btn-outline-secondary btn-sm">
             <i class="bi bi-paperclip"></i> Attachments</a>
         <a sec:authorize="hasAuthority('INVOICE_MANAGE')" th:if="${item.status.name() == 'OPEN'}"
            th:href="@{/setup/{k}/{id}/edit(k=${kind}, id=${item.id})}" class="btn btn-outline-secondary btn-sm">

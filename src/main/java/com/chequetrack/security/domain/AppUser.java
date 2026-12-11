@@ -127,6 +127,13 @@ public class AppUser extends BaseEntity {
         this.mustChangePassword = false;
     }
 
+    /** Self-service password reset completed via a verified reset link. */
+    public void completePasswordReset(String newHash, Instant now) {
+        changePassword(newHash, now);
+        unlock();
+        touchAccess();
+    }
+
     /**
      * An administrator set a temporary password; the user must change it at next
      * login.

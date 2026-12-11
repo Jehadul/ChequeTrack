@@ -97,6 +97,13 @@ public class OutboxEmail {
         this.status = attempts >= MAX_ATTEMPTS ? Status.FAILED : Status.PENDING;
     }
 
+    /** Immediate delivery failure for emails that are not retried by the background dispatcher. */
+    public void markDeliveryFailed(String error) {
+        this.attempts++;
+        this.lastError = Notification.cut(error, 500);
+        this.status = Status.FAILED;
+    }
+
     /** Mail is switched off: kept for reading on screen only. */
     public void notSent(String why) {
         this.status = Status.NOT_SENT;

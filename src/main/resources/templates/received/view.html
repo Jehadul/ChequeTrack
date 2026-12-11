@@ -13,7 +13,11 @@
         <span th:replace="~{fragments/forms :: chequeStatus(${c.status})}"></span>
         <span th:if="${expiry.stale}" class="badge text-bg-danger">Stale – expired <span th:text="${@displayFormat.date(expiry.date)}"></span></span>
         <span th:if="${expiry.nearExpiry}" class="badge text-bg-warning" th:text="|Expires in ${expiry.daysLeft} days|">Expiring</span>
-        <a th:href="@{/received}" class="btn btn-link btn-sm ms-auto"><i class="bi bi-arrow-left"></i> Received cheques</a>
+        <a th:href="@{/received/acknowledgement(partyId=${c.party.id}, date=${c.receivedDate})}" class="btn btn-outline-secondary btn-sm ms-auto"
+           title="Acknowledgement for the customer of the cheques received from them that day"><i class="bi bi-file-earmark-check"></i> Acknowledgement</a>
+        <a th:if="${c.receipt}" th:href="@{/received/{id}/receipt(id=${c.id})}" class="btn btn-outline-secondary btn-sm"
+           title="Money receipt, made when the cheque cleared"><i class="bi bi-receipt-cutoff"></i> Money receipt</a>
+        <a th:href="@{/received}" class="btn btn-link btn-sm"><i class="bi bi-arrow-left"></i> Received cheques</a>
     </div>
 
     <div class="row g-3">
@@ -51,7 +55,7 @@
                         <th:block th:if="${c.receipt}">
                             <dt class="col-sm-4">Receipt</dt>
                             <dd class="col-sm-8">
-                                <span class="font-monospace" th:text="${c.receipt.number}">RCPT</span>
+                                <a class="font-monospace" th:href="@{/received/{id}/receipt(id=${c.id})}" th:text="${c.receipt.number}">RCPT</a>
                                 <span th:if="${c.receipt.active}" class="badge text-bg-success">Active</span>
                                 <span th:unless="${c.receipt.active}" class="badge text-bg-secondary" th:title="${c.receipt.cancelReason}">Cancelled</span>
                                 <span class="small text-secondary" th:if="${c.clearedDate}" th:text="|cleared ${@displayFormat.date(c.clearedDate)}|"></span>

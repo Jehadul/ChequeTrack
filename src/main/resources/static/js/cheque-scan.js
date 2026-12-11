@@ -9,6 +9,7 @@ $(function () {
     const keep = document.getElementById('scanFile');
     const csrf = $('input[name="_csrf"]').first().val();
     const MAX_SIDE = 3000; // pixels; plenty for the MICR digits and keeps phone photos under the upload limit
+    const MAX_BYTES = 4.5 * 1024 * 1024; // under the 5 MB upload limit
 
     // ---- picking a picture ----------------------------------------------------------------------
 
@@ -44,16 +45,23 @@ $(function () {
         read(picture);
     }
 
-    /** Re-encodes a photo as JPEG, upright (EXIF rotation applied) and at most MAX_SIDE pixels. */
+    /**
+     * A big photo is re-encoded as JPEG, upright (EXIF rotation applied) and at most MAX_SIDE pixels. A picture that
+     * is already small enough is sent untouched: every JPEG pass blurs the small MICR digits a little more.
+     */
     async function shrink(file) {
         const bmp = await createImageBitmap(file, {imageOrientation: 'from-image'});
+        if (Math.max(bmp.width, bmp.height) <= MAX_SIDE && file.size <= MAX_BYTES && /^image\/(jpeg|png)$/.test(file.type)) {
+            bmp.close();
+            return file;
+        }
         const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(bmp.width * scale);
         canvas.height = Math.round(bmp.height * scale);
         canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
         bmp.close();
-        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.95));
         if (!blob) throw new Error('encode failed');
         return new File([blob], (file.name || 'cheque').replace(/\.[^.]*$/, '') + '.jpg', {type: 'image/jpeg'});
     }

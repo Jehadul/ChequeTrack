@@ -59,21 +59,26 @@
             <div class="card-body">
                 <div class="row">
                     <div class="col-md-6 mb-3">
-                        <label for="partyId" class="form-label">Supplier <span class="text-danger">*</span></label>
+                        <label for="partyId" class="form-label">Supplier or employee <span class="text-danger">*</span></label>
                         <select th:field="*{partyId}" class="form-select" th:classappend="${#fields.hasErrors('partyId')} ? 'is-invalid'">
                             <option value="">Choose…</option>
-                            <option th:each="p : ${suppliers}" th:value="${p.id}" th:text="${p.label}">Supplier</option>
+                            <optgroup label="Suppliers">
+                                <option th:each="p : ${suppliers}" th:value="${p.id}" th:text="${p.label}">Supplier</option>
+                            </optgroup>
+                            <optgroup label="Employees" th:unless="${#lists.isEmpty(employees)}">
+                                <option th:each="p : ${employees}" th:value="${p.id}" th:text="${p.name}">Employee</option>
+                            </optgroup>
                         </select>
                         <div class="invalid-feedback" th:errors="*{partyId}"></div>
                     </div>
                     <div class="col-md-6 mb-3">
                         <label for="payeeName" class="form-label">Pay to (name on the cheque)</label>
-                        <input type="text" th:field="*{payeeName}" class="form-control" maxlength="150" placeholder="The supplier's name">
+                        <input type="text" th:field="*{payeeName}" class="form-control" maxlength="150" placeholder="The supplier's or employee's name">
                     </div>
                 </div>
                 <div class="row">
                     <div class="col-md-4 mb-3">
-                        <label for="amount" class="form-label">Amount (Tk) <span class="text-danger">*</span></label>
+                        <label for="amount" class="form-label">Cheque amount (Tk) <span class="text-danger">*</span></label>
                         <input type="number" th:field="*{amount}" class="form-control text-end" min="0.01" step="0.01"
                                th:classappend="${#fields.hasErrors('amount')} ? 'is-invalid'">
                         <div class="invalid-feedback" th:errors="*{amount}"></div>
@@ -104,8 +109,14 @@
             <div class="card-body">
                 <p th:if="${form.partyId == null}" class="text-secondary small mb-0">Choose the supplier to see their open bills.</p>
                 <p th:if="${form.partyId != null and #lists.isEmpty(form.allocations)}" class="text-secondary small mb-0">This supplier has no open bills.</p>
-                <table class="table table-sm align-middle mb-0" th:unless="${#lists.isEmpty(form.allocations)}">
-                    <thead><tr><th>Bill</th><th class="text-end">Outstanding</th><th class="text-end" style="width: 12rem">Paid by this cheque (Tk)</th></tr></thead>
+                <div th:unless="${#lists.isEmpty(form.allocations)}" class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <span class="small text-secondary me-auto">Split the <strong>cheque amount</strong> over the bills it pays.
+                        It need not cover a whole bill, and part of the cheque may be for something else.</span>
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="allocFill"><i class="bi bi-magic"></i> Apply cheque amount</button>
+                    <button type="button" class="btn btn-link btn-sm" id="allocClear">Clear</button>
+                </div>
+                <table class="table table-sm align-middle mb-0 alloc-table" data-kind="bill" th:unless="${#lists.isEmpty(form.allocations)}">
+                    <thead><tr><th>Bill</th><th class="text-end">Outstanding (Tk)</th><th class="text-end" style="width: 13rem">Apply to this bill (Tk)</th></tr></thead>
                     <tbody>
                     <tr th:each="a, it : *{allocations}">
                         <td>
@@ -115,11 +126,12 @@
                             <span class="font-monospace" th:text="${a.number}">BILL-1</span>
                         </td>
                         <td class="amount" th:text="${@displayFormat.amount(a.outstanding)}">0.00</td>
-                        <td><input type="number" th:field="*{allocations[__${it.index}__].amount}" class="form-control form-control-sm text-end"
-                                   min="0" step="0.01" th:attr="max=${a.outstanding}"></td>
+                        <td><input type="number" th:field="*{allocations[__${it.index}__].amount}" class="form-control form-control-sm text-end alloc-amount"
+                                   min="0" step="0.01" th:attr="max=${a.outstanding},data-outstanding=${a.outstanding}"></td>
                     </tr>
                     </tbody>
                 </table>
+                <div id="allocSummary" class="small mt-2" th:unless="${#lists.isEmpty(form.allocations)}"></div>
             </div>
         </div>
 
@@ -130,22 +142,36 @@
 </th:block>
 
 <th:block layout:fragment="scripts">
+    <script th:src="@{/js/allocation.js}"></script>
     <script th:inline="javascript">
         // Choosing an account or supplier reloads the form (next free leaf, the supplier's open bills)
         const editId = /*[[${form.id}]]*/ null;
+        // URLs alone in their own constants: Thymeleaf replaces the whole expression after an inlined value
+        const issuedUrl = /*[[@{/issued/}]]*/ '/issued/';
+        const newUrl = /*[[@{/issued/new}]]*/ '/issued/new';
+        // opened from a bill's "Pay by cheque": keep that bill filled in while the supplier stays the same
+        const billId = /*[[${billId}]]*/ null;
+        const startParty = /*[[${form.partyId}]]*/ null;
         function reload() {
             const params = new URLSearchParams();
             const party = $('#partyId').val();
             if (party) params.set('partyId', party);
+            if (billId && party === String(startParty)) params.set('billId', billId);
+            if (!editId) {
+                // keep what was typed (e.g. an employee's salary) across the reload
+                const amount = $('#amount').val(), narration = $('#narration').val();
+                if (amount) params.set('amount', amount);
+                if (narration) params.set('narration', narration);
+            }
             if (editId) {
-                window.location = /*[[@{/issued/}]]*/ '/issued/' + editId + '/edit?' + params.toString();
+                window.location = issuedUrl + editId + '/edit?' + params.toString();
                 return;
             }
             const account = $('#accountId').val();
             if (account) params.set('accountId', account);
             const reissue = $('#reissueOfId').val();
             if (reissue) params.set('reissueOf', reissue);
-            window.location = /*[[@{/issued/new}]]*/ '/issued/new' + '?' + params.toString();
+            window.location = newUrl + '?' + params.toString();
         }
         $('#partyId').on('change', reload);
         $('select#accountId').on('change', reload);

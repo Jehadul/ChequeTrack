@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/main}">
+<head>
+    <title th:text="|Money receipt ${r.number}|">Money receipt</title>
+</head>
+<body>
+<th:block layout:fragment="content">
+    <div class="d-flex align-items-center gap-2 mb-3 d-print-none">
+        <h1 class="h4 mb-0"><i class="bi bi-receipt-cutoff"></i> Money receipt</h1>
+        <span th:unless="${r.active}" class="badge text-bg-danger" th:title="${r.cancelReason}">Cancelled</span>
+        <button type="button" class="btn btn-primary btn-sm ms-auto" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
+        <a th:href="@{/received/{id}(id=${c.id})}" class="btn btn-link btn-sm"><i class="bi bi-arrow-left"></i> Cheque <span th:text="${c.chequeNumber}"></span></a>
+    </div>
+
+    <div class="card print-doc" th:classappend="${r.active} ? '' : 'doc-void'">
+        <div class="card-body">
+            <div th:replace="~{fragments/doc :: header(${company}, 'MONEY RECEIPT', 'Receipt no.', ${r.number}, ${r.receiptDate})}"></div>
+
+            <div th:unless="${r.active}" class="doc-cancelled mt-3">
+                <strong>CANCELLED</strong> <span th:text="${r.cancelReason}"></span> This receipt is no longer valid.
+            </div>
+
+            <dl class="row doc-fields mt-3 mb-2">
+                <dt class="col-sm-3">Received with thanks from</dt>
+                <dd class="col-sm-9"><strong th:text="${r.party.name}">Customer</strong> <span class="text-secondary" th:text="|(${r.party.code})|"></span></dd>
+                <dt class="col-sm-3">The sum of</dt>
+                <dd class="col-sm-9"><strong th:text="|Tk ${@displayFormat.amount(r.amount)}|">Tk 0.00</strong>
+                    <div><em th:text="${words}">words</em></div></dd>
+                <dt class="col-sm-3">By cheque</dt>
+                <dd class="col-sm-9">
+                    No. <strong class="font-monospace" th:text="${c.chequeNumber}"></strong>
+                    dated <span th:text="${@displayFormat.date(c.chequeDate)}"></span>,
+                    drawn on <span th:text="|${c.drawerBank.name}, ${c.drawerBankBranch.name}|"></span>
+                    <span class="text-secondary" th:text="|(A/C ${c.drawerAccountNumber})|"></span>
+                </dd>
+                <dt class="col-sm-3" th:if="${c.clearedDate}">Cleared on</dt>
+                <dd class="col-sm-9" th:if="${c.clearedDate}" th:text="${@displayFormat.date(c.clearedDate)}"></dd>
+                <dt class="col-sm-3" th:if="${c.narration}">Narration</dt>
+                <dd class="col-sm-9" th:if="${c.narration}" th:text="${c.narration}"></dd>
+            </dl>
+
+            <div th:unless="${#lists.isEmpty(c.invoices)}">
+                <div class="fw-semibold mb-1">Against</div>
+                <table class="table table-bordered table-sm align-middle mb-2">
+                    <thead><tr><th>Invoice</th><th>Invoice date</th><th class="text-end">Invoice amount (Tk)</th><th class="text-end">Settled by this cheque (Tk)</th></tr></thead>
+                    <tbody>
+                    <tr th:each="i : ${c.invoices}">
+                        <td class="font-monospace" th:text="${i.invoice.number}"></td>
+                        <td th:text="${@displayFormat.date(i.invoice.itemDate)}"></td>
+                        <td class="amount" th:text="${@displayFormat.amount(i.invoice.amount)}"></td>
+                        <td class="amount" th:text="${@displayFormat.amount(i.settledAmount)}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p th:if="${#lists.isEmpty(c.invoices)}" class="small text-secondary">Received on account (not against a particular invoice).</p>
+
+            <div th:replace="~{fragments/doc :: signatures('Prepared by', |Authorised signature, for ${company.name}|)}"></div>
+        </div>
+    </div>
+</th:block>
+</body>
+</html>

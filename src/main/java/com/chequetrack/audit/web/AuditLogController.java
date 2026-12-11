@@ -29,12 +29,12 @@ public class AuditLogController {
     @GetMapping
     public String log(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-            @RequestParam(required = false) String username,
+            @RequestParam(required = false) String q,
             @RequestParam(required = false) String action,
             @RequestParam(required = false) String entityType,
             @RequestParam(defaultValue = "0") int page,
             Model model) {
-        AuditFilter filter = new AuditFilter(from, to, username, action, entityType);
+        AuditFilter filter = new AuditFilter(from, to, q == null ? null : q.trim(), action, entityType);
         Page<AuditLogEntry> entries = auditQueryService.search(filter, page);
         model.addAttribute("filter", filter);
         model.addAttribute("entries", entries);

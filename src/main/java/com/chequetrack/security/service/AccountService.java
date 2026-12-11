@@ -78,20 +78,36 @@ public class AccountService {
         if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
             throw new BusinessException("Current password is incorrect.");
         }
+        Instant now = clock.instant();
+        String hash = validateAndEncodeNewPassword(user, newPassword);
+        user.changePassword(hash, now);
+        historyRepository.save(new PasswordHistory(userId, hash, now));
+        events.publishEvent(AuditEvent.of("PASSWORD_CHANGED", "User", userId, "Changed own password"));
+    }
+
+    /**
+     * Completes a self-service password reset after the reset token has been verified.
+     * @throws BusinessException with every broken rule, one per line
+     */
+    @Transactional
+    public void completePasswordReset(Long userId, String newPassword) {
+        AppUser user = userRepository.findById(userId).orElseThrow(() -> new NotFoundException("User", userId));
+        Instant now = clock.instant();
+        String hash = validateAndEncodeNewPassword(user, newPassword);
+        user.completePasswordReset(hash, now);
+        historyRepository.save(new PasswordHistory(userId, hash, now));
+    }
+
+    private String validateAndEncodeNewPassword(AppUser user, String newPassword) {
         List<String> errors = passwordPolicy.validate(newPassword, user.getUsername());
         if (!errors.isEmpty()) {
             throw new BusinessException(String.join("\n", errors));
         }
-        if (passwordEncoder.matches(newPassword, user.getPasswordHash()) || isRecentlyUsed(userId, newPassword)) {
+        if (passwordEncoder.matches(newPassword, user.getPasswordHash()) || isRecentlyUsed(user.getId(), newPassword)) {
             throw new BusinessException("You cannot reuse one of your last "
                     + Math.max(1, properties.password().historyCount()) + " passwords.");
         }
-
-        Instant now = clock.instant();
-        String hash = passwordEncoder.encode(newPassword);
-        user.changePassword(hash, now);
-        historyRepository.save(new PasswordHistory(userId, hash, now));
-        events.publishEvent(AuditEvent.of("PASSWORD_CHANGED", "User", userId, "Changed own password"));
+        return passwordEncoder.encode(newPassword);
     }
 
     /**

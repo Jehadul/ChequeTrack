@@ -88,6 +88,13 @@ public class ReceivedChequeService {
                 PageRequest.of(Math.max(page, 0), PAGE_SIZE, Sort.by(Sort.Order.asc("chequeDate"), Sort.Order.asc("id"))));
     }
 
+    /** Cheques received from one customer on one day, for the acknowledgement given to them. */
+    @Transactional(readOnly = true)
+    @PreAuthorize(VIEW)
+    public List<ReceivedCheque> receivedOn(Long partyId, LocalDate date) {
+        return chequeRepository.findReceivedOn(partyId, date);
+    }
+
     @Transactional(readOnly = true)
     @PreAuthorize(VIEW)
     public ReceivedCheque get(Long id) {

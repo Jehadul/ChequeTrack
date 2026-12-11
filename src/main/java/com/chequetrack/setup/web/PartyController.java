@@ -107,7 +107,7 @@ public class PartyController {
     }
 
     private String showForm(Model model) {
-        model.addAttribute("partyTypes", PartyType.values());
+        model.addAttribute("partyTypes", PartyType.editable());
         return FORM;
     }
 }

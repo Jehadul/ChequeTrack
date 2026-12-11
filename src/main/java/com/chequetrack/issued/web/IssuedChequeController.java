@@ -19,7 +19,13 @@ import com.chequetrack.lifecycle.service.TransitionOutcome;
 import com.chequetrack.lifecycle.service.TransitionService;
 import com.chequetrack.security.service.AppUserPrincipal;
 import com.chequetrack.security.service.CurrentUser;
+import com.chequetrack.common.domain.AmountInWords;
+import com.chequetrack.organization.service.CompanyService;
 import com.chequetrack.setup.domain.CompanySettings;
+import com.chequetrack.setup.domain.OpenItem;
+import com.chequetrack.setup.domain.OpenItemStatus;
+import com.chequetrack.setup.domain.OpenItemType;
+import com.chequetrack.setup.service.OpenItemService;
 import com.chequetrack.setup.domain.PartyType;
 import com.chequetrack.setup.domain.Reason;
 import com.chequetrack.setup.domain.ReasonType;
@@ -86,6 +92,8 @@ public class IssuedChequeController {
     private final ReasonService reasonService;
     private final AuditQueryService auditQueryService;
     private final AttachmentService attachmentService;
+    private final OpenItemService openItemService;
+    private final CompanyService companyService;
     private final Clock clock;
 
     public IssuedChequeController(IssuedChequeService chequeService,
@@ -96,7 +104,11 @@ public class IssuedChequeController {
                                   ReasonService reasonService,
                                   AuditQueryService auditQueryService,
                                   AttachmentService attachmentService,
+                                  OpenItemService openItemService,
+                                  CompanyService companyService,
                                   Clock clock) {
+        this.openItemService = openItemService;
+        this.companyService = companyService;
         this.chequeService = chequeService;
         this.transitionService = transitionService;
         this.approvalService = approvalService;
@@ -172,8 +184,36 @@ public class IssuedChequeController {
     public String newForm(@RequestParam(required = false) Long accountId,
                           @RequestParam(required = false) Long partyId,
                           @RequestParam(required = false) Long reissueOf,
+                          @RequestParam(required = false) BigDecimal amount,
+                          @RequestParam(required = false) String narration,
+                          @RequestParam(required = false) Long billId,
                           Model model, RedirectAttributes redirect) {
         IssuedChequeForm form;
+        if (billId != null && reissueOf == null) {
+            // "Pay by cheque" on a bill page: supplier, amount and the bill line filled in
+            OpenItem bill = openItemService.get(billId);
+            if (bill.getItemType() != OpenItemType.BILL || bill.getOutstanding().signum() <= 0
+                    || bill.getStatus() == OpenItemStatus.CANCELLED) {
+                redirect.addFlashAttribute("errorMessage", "Bill " + bill.getNumber() + " has nothing left to pay.");
+                return "redirect:/setup/bills/" + billId;
+            }
+            form = new IssuedChequeForm();
+            form.setAccountId(accountId);
+            form.setPartyId(bill.getParty().getId());
+            form.setChequeDate(LocalDate.now(clock));
+            form.setAmount(bill.getOutstanding());
+            form.setNarration("Against bill " + bill.getNumber());
+            form.setAllocations(chequeService.allocationLines(form.getPartyId(), Map.of(billId, bill.getOutstanding())));
+            if (amount != null && amount.signum() > 0) {
+                form.setAmount(amount);
+            }
+            if (narration != null && !narration.isBlank()) {
+                form.setNarration(narration.length() > 300 ? narration.substring(0, 300) : narration);
+            }
+            model.addAttribute("form", form);
+            model.addAttribute("billId", billId);
+            return showForm(model, form);
+        }
         if (reissueOf != null) {
             try {
                 form = chequeService.reissueForm(reissueOf);
@@ -195,6 +235,13 @@ public class IssuedChequeController {
             form.setPartyId(partyId);
             form.setChequeDate(LocalDate.now(clock));
             form.setAllocations(chequeService.allocationLines(partyId, null));
+        }
+        // filled in from an employee's page (their salary), or carried over when the form reloads
+        if (amount != null && amount.signum() > 0) {
+            form.setAmount(amount);
+        }
+        if (narration != null && !narration.isBlank()) {
+            form.setNarration(narration.length() > 300 ? narration.substring(0, 300) : narration);
         }
         model.addAttribute("form", form);
         return showForm(model, form);
@@ -253,6 +300,24 @@ public class IssuedChequeController {
     }
 
     // ---- one cheque ----------------------------------------------------------------------------
+
+    /**
+     * Payment voucher, made when the cheque is handed over: who was paid, how much, by which cheque, which bills it
+     * settled, and a line for the payee to sign on receiving the cheque.
+     */
+    @GetMapping("/{id}/voucher")
+    public String voucher(@PathVariable Long id, Model model, RedirectAttributes redirect) {
+        IssuedCheque c = chequeService.get(id);
+        if (c.getPayment() == null) {
+            redirect.addFlashAttribute("errorMessage", "A payment voucher is made when the cheque is handed over.");
+            return "redirect:/issued/" + id;
+        }
+        model.addAttribute("c", c);
+        model.addAttribute("p", c.getPayment());
+        model.addAttribute("words", AmountInWords.taka(c.getPayment().getAmount()));
+        model.addAttribute("company", companyService.current());
+        return "issued/voucher";
+    }
 
     @GetMapping("/{id}")
     public String view(@PathVariable Long id, Model model) {
@@ -327,6 +392,7 @@ public class IssuedChequeController {
 
     private String showForm(Model model, IssuedChequeForm form) {
         model.addAttribute("suppliers", partyService.selectable(PartyType.SUPPLIER));
+        model.addAttribute("employees", partyService.selectable(PartyType.EMPLOYEE));
         model.addAttribute("accounts", accountService.selectable());
         model.addAttribute("crossings", Crossing.values());
         if (form.getId() == null) {

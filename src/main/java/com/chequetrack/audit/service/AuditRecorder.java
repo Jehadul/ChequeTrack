@@ -7,6 +7,7 @@ import com.chequetrack.audit.repository.StatusHistoryRepository;
 import com.chequetrack.common.config.JpaAuditingConfig;
 import com.chequetrack.common.event.AuditEvent;
 import com.chequetrack.common.event.StatusChangedEvent;
+import com.chequetrack.common.event.UserSecurityEvent;
 import com.chequetrack.security.domain.AppUser;
 import com.chequetrack.security.repository.AppUserRepository;
 import com.chequetrack.security.service.AppUserPrincipal;
@@ -70,6 +71,11 @@ public class AuditRecorder {
                 .details(event.details())
                 .ipAddress(clientIp())
                 .build());
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT, fallbackExecution = true)
+    public void onUserSecurityEvent(UserSecurityEvent event) {
+        saveLoginEntry(event.action(), event.companyId(), event.userId(), event.username(), event.summary());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT, fallbackExecution = true)
