@@ -19,5 +19,6 @@ Thumbs.db
 .env
 *.local.properties
 uploads/
+backups/
 logs/
 *.log

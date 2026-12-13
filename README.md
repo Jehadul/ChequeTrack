@@ -118,6 +118,19 @@ docker compose up -d --build
 ```
 This starts PostgreSQL 15, the app and Caddy, which serves ChequeTrack over HTTPS at `https://<SITE_ADDRESS>` (by default https://localhost, with a browser warning about the local certificate). Only Caddy's ports 80 and 443 are open. Signing in needs HTTPS.
 
+#### Backups
+Every night at 02:00 (Dhaka) the `backup` service saves the database and the uploaded files to `./backups` and keeps 14 days; change this in `.env`. Copy that folder, and `.env` separately, to another machine: a backup on the same disk is lost together with that disk.
+```bash
+docker compose ps backup                          # "healthy" = there is a recent backup
+docker compose exec backup bash backup.sh now     # extra backup right now
+
+# restore: replaces ALL current data
+docker compose stop app
+docker compose run --rm restore                   # lists the backups
+docker compose run --rm restore <backup name>
+docker compose start app
+```
+
 ### Project layout
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design decisions and package structure.
 
