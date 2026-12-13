@@ -1,15 +1,16 @@
-# Runs ChequeTrack with PostgreSQL 15.
-#   docker compose up --build
-# Put real secrets in a .env file next to this one (it is git-ignored).
+# Runs ChequeTrack with PostgreSQL 15 behind Caddy, which provides HTTPS.
+#   1. cp .env.example .env      and fill it in (.env is git-ignored)
+#   2. docker compose up -d --build
+# Only Caddy is reachable from outside. To open a database shell:
+#   docker compose exec db psql -U chequetrack chequetrack
 services:
   db:
     image: postgres:15
+    restart: unless-stopped
     environment:
       POSTGRES_DB: chequetrack
       POSTGRES_USER: ${DB_USERNAME:-chequetrack}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-chequetrack}
-    ports:
-      - "5433:5432"
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -19,23 +20,44 @@ services:
 
   app:
     build: .
+    restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
     environment:
       DB_URL: jdbc:postgresql://db:5432/chequetrack
       DB_USERNAME: ${DB_USERNAME:-chequetrack}
-      DB_PASSWORD: ${DB_PASSWORD:-chequetrack}
-      # Generate with: openssl rand -base64 48
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      # Encrypts the SMTP password saved under Admin → System settings
+      SETTINGS_KEY: ${SETTINGS_KEY:?Set SETTINGS_KEY in .env}
       # Optional: temporary password for the first admin (empty = random, printed in the log)
       ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
+      # Links in emails
+      APP_BASE_URL: https://${SITE_ADDRESS:-localhost}
+      OCR_ENABLED: ${OCR_ENABLED:-true}
       ATTACHMENTS_DIR: /data/attachments
-    ports:
-      - "8080:8080"
     volumes:
       - attachments:/data/attachments
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # certificates: keep this volume, or Caddy has to request new ones
+      - caddy-data:/data
+      - caddy-config:/config
 
 volumes:
   db-data:
   attachments:
+  caddy-data:
+  caddy-config:

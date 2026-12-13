@@ -113,9 +113,10 @@ curl http://localhost:8080/api/auth/me -H "Authorization: Bearer <accessToken>"
 
 ### Run with Docker
 ```bash
-docker compose up --build
+cp .env.example .env          # then fill in the secrets and your domain
+docker compose up -d --build
 ```
-This starts PostgreSQL 15 (host port 5433) and the app on http://localhost:8080.
+This starts PostgreSQL 15, the app and Caddy, which serves ChequeTrack over HTTPS at `https://<SITE_ADDRESS>` (by default https://localhost, with a browser warning about the local certificate). Only Caddy's ports 80 and 443 are open. Signing in needs HTTPS.
 
 ### Project layout
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design decisions and package structure.

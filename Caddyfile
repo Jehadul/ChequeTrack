@@ -1,0 +1,6 @@
+# HTTPS in front of ChequeTrack. With a real domain in SITE_ADDRESS, Caddy gets and renews a certificate by itself
+# and sends http:// to https://. With "localhost" it uses its own certificate, which browsers warn about.
+{$SITE_ADDRESS:localhost} {
+	encode gzip
+	reverse_proxy app:8080
+}
