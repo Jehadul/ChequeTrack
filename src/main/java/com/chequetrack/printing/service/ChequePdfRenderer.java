@@ -8,6 +8,8 @@ import com.chequetrack.printing.domain.FontFamily;
 import com.chequetrack.printing.domain.LayoutField;
 import com.chequetrack.printing.domain.PrinterProfile;
 import com.chequetrack.printing.domain.TextAlign;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -16,6 +18,7 @@ import org.apache.pdfbox.pdmodel.font.PDFont;
 import org.apache.pdfbox.pdmodel.font.PDType0Font;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.pdmodel.interactive.viewerpreferences.PDViewerPreferences;
 import org.apache.pdfbox.util.Matrix;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
@@ -71,6 +74,7 @@ public class ChequePdfRenderer {
     public byte[] render(ChequeLayout layout, List<ChequeData> cheques, PrinterProfile printer, Options options) {
         try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Fonts fonts = new Fonts(doc);
+            printAtActualSize(doc);
             PDRectangle size = new PDRectangle(mm(layout.getWidthMm()), mm(layout.getHeightMm()));
             for (ChequeData data : cheques) {
                 PDPage page = new PDPage(size);
@@ -103,6 +107,15 @@ public class ChequePdfRenderer {
         } catch (IOException ex) {
             throw new UncheckedIOException("Could not produce the cheque PDF", ex);
         }
+    }
+
+    // Fields are placed in mm on the leaf, so the print dialog must not scale the page to the paper.
+    private static void printAtActualSize(PDDocument doc) {
+        PDViewerPreferences prefs = new PDViewerPreferences(new COSDictionary());
+        prefs.setPrintScaling(PDViewerPreferences.PRINT_SCALING.None);
+        prefs.setDuplex(PDViewerPreferences.DUPLEX.Simplex);
+        prefs.getCOSObject().setBoolean(COSName.getPDFName("PickTrayByPDFSize"), true);
+        doc.getDocumentCatalog().setViewerPreferences(prefs);
     }
 
     static float mm(double mm) {

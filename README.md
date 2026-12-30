@@ -131,6 +131,12 @@ docker compose run --rm restore <backup name>
 docker compose start app
 ```
 
+#### Demo data
+For a demonstration only, never on a server with real data: fills an empty ChequeTrack with sample customers, suppliers, employees, invoices, and cheques in every status. Needs Node 20 or newer, and asks for the password of `admin`. It also creates `manager1`, `cashier1` and `director1`, or resets their passwords, and shows the demo passwords at the end.
+```bash
+node scripts/demo/load-demo-data.mjs              # https://localhost
+```
+
 ### Project layout
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design decisions and package structure.
 

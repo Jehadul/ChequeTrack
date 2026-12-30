@@ -87,7 +87,8 @@
                 <form th:action="@{/printing/cheques/{id}/pdf(id=${c.id})}" method="post" target="_blank" class="card-body" id="print-form">
                     <ol class="small ps-3">
                         <li>Put leaf <strong class="font-monospace" th:text="${c.chequeNumber}"></strong> in the printer.</li>
-                        <li>Open the PDF and print it at <strong>Actual size / 100%</strong> (no "fit to page").</li>
+                        <li>Open the PDF and print it at <strong>Actual size / 100%</strong>. In Chrome: More settings → Scale → <strong>Default</strong>, not "Fit to printable area".
+                            Paper size: <strong th:text="|${#numbers.formatDecimal(layout.widthMm, 1, 0)} × ${#numbers.formatDecimal(layout.heightMm, 1, 0)} mm|"></strong> (custom size in the printer driver), leaf in the manual feed tray.</li>
                         <li>Come back here and say how it came out.</li>
                     </ol>
                     <label class="form-label small mb-1">Printer</label>
